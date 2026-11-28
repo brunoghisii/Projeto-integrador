@@ -72,12 +72,13 @@ function renderizarTabela(lista) {
   lista.forEach(a => {
     const temDoc = Number(a.num_documentos) > 0;
     const tr = document.createElement('tr');
+    tr.dataset.alertaId = a.id_agendamento; // destaque de atraso (assets/alertas-horario.js)
     
     // Obtém o nome limpo e preenchido do serviço cadastrado
     const servicoExibido = extrairServicoReal(a);
     
     tr.innerHTML = `
-      <td>
+      <td data-alerta-tag>
         <strong>${a.nome_paciente || '--'}</strong>
         ${temDoc ? `<span class="badge-doc-novo" title="Novo documento encaminhado"><span class="material-symbols-outlined" style="font-size:13px;vertical-align:middle;">attach_file</span> Novo doc.</span>` : ''}
       </td>

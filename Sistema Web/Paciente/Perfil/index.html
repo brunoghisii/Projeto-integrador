@@ -66,7 +66,7 @@
         <main class="main-content">
             <div class="topbar">
                 <h1>Meu Perfil</h1>
-                <p>Mantenha seus dados de contato e endereço atualizados.</p>
+                <p>Seus dados ficam protegidos. Clique em "Editar Perfil" e confirme sua senha para ver e alterar.</p>
             </div>
 
             <div class="profile-card">
@@ -75,15 +75,17 @@
                     <div class="profile-top-section">
                         <div class="profile-header">
                             <div class="avatar-container">
-                                <img src="../assets/user-placeholder.png" alt="Foto de Perfil" id="profile-img">
-                                <label for="upload-photo" class="upload-badge" title="Alterar foto">
+                                <img src="../assets/avatar-padrao.svg" alt="Foto de Perfil" id="profile-img">
+                                <!-- Só aparece em "Editar Perfil" -->
+                                <label for="upload-photo" class="upload-badge" id="upload-badge" title="Alterar foto" hidden>
                                     <span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;">photo_camera</span>
                                 </label>
-                                <input type="file" id="upload-photo" accept="image/*" style="display:none;" onchange="previewImage()">
+                                <input type="file" id="upload-photo" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="previewImage()" disabled>
                             </div>
                             <div class="header-text">
                                 <h3 id="txt-nome-header">Nome do Paciente</h3>
                                 <p>Paciente da clínica</p>
+                                <button type="button" class="btn-remover-foto" id="btn-remover-foto" hidden>Usar foto padrão</button>
                             </div>
                         </div>
 
@@ -106,8 +108,8 @@
                                     </div>
                                 </div>
                                 <div class="input-group">
-                                    <label>Data de Nascimento</label>
-                                    <input type="text" id="reg-nascimento" placeholder="DD/MM/AAAA" maxlength="10" required>
+                                    <label>Data de Nascimento <span style="font-size:0.72rem;color:#9CA3AF;">(fale com a clínica para corrigir)</span></label>
+                                    <input type="text" id="reg-nascimento" placeholder="DD/MM/AAAA" maxlength="10" disabled>
                                 </div>
                             </div>
                         </div>
@@ -170,11 +172,23 @@
                             </div>
                             <!-- Seção de senha: só aparece no modo edição -->
                             <div id="secao-senha" style="display:none;">
+                                <p class="senha-dica">Para trocar a senha, informe a atual. A nova precisa de 8 caracteres ou mais, com letras e números.</p>
+                                <div class="input-row">
+                                    <div class="input-group">
+                                        <label>Senha Atual</label>
+                                        <div class="password-wrapper">
+                                            <input type="password" id="acesso-senha-atual" placeholder="Só se for trocar a senha" autocomplete="current-password">
+                                            <button type="button" class="toggle-button" onclick="togglePasswordVisibility('acesso-senha-atual', 'img-senha-atual')">
+                                                <img src="https://api.iconify.design/material-symbols:visibility-outline.svg?color=%239ca3af" class="eye-icon" id="img-senha-atual" alt="Olho">
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div class="input-row">
                                     <div class="input-group">
                                         <label>Nova Senha <span style="font-size:0.75rem;color:#9CA3AF;">(opcional)</span></label>
                                         <div class="password-wrapper">
-                                            <input type="password" id="acesso-senha" placeholder="Deixe em branco para manter">
+                                            <input type="password" id="acesso-senha" placeholder="Deixe em branco para manter" maxlength="72" autocomplete="new-password">
                                             <button type="button" class="toggle-button" onclick="togglePasswordVisibility('acesso-senha', 'img-senha')">
                                                 <img src="https://api.iconify.design/material-symbols:visibility-outline.svg?color=%239ca3af" class="eye-icon" id="img-senha" alt="Olho">
                                             </button>
@@ -185,7 +199,7 @@
                                     <div class="input-group">
                                         <label>Confirmar Nova Senha</label>
                                         <div class="password-wrapper">
-                                            <input type="password" id="acesso-confirmar" placeholder="Repita a nova senha">
+                                            <input type="password" id="acesso-confirmar" placeholder="Repita a nova senha" maxlength="72" autocomplete="new-password">
                                             <button type="button" class="toggle-button" onclick="togglePasswordVisibility('acesso-confirmar', 'img-confirmar')">
                                                 <img src="https://api.iconify.design/material-symbols:visibility-outline.svg?color=%239ca3af" class="eye-icon" id="img-confirmar" alt="Olho">
                                             </button>
@@ -227,7 +241,7 @@
             <p>Deseja salvar as modificações feitas nos seus dados de perfil?</p>
             <div class="modal-buttons">
                 <button type="button" class="btn-modal-cancel" onclick="fecharModalSalvar()">Cancelar</button>
-                <button type="button" class="btn-modal-confirm" onclick="confirmarSalvamento()">Finalizar Alteração</button>
+                <button type="button" class="btn-modal-confirm" id="btn-confirmar-salvar" onclick="confirmarSalvamento()">Finalizar Alteração</button>
             </div>
         </div>
     </div>
@@ -248,10 +262,41 @@
                     <option value="outro">Outro motivo</option>
                 </select>
             </div>
+            <div class="input-group style-modal-input">
+                <label>Confirme com sua senha</label>
+                <div class="password-wrapper">
+                    <input type="password" id="senha-exclusao" placeholder="Digite sua senha" autocomplete="current-password">
+                    <button type="button" class="toggle-button" onclick="togglePasswordVisibility('senha-exclusao','img-senha-exclusao')">
+                        <img src="https://api.iconify.design/material-symbols:visibility-outline.svg?color=%239ca3af" class="eye-icon" id="img-senha-exclusao" alt="Olho">
+                    </button>
+                </div>
+            </div>
 
             <div class="modal-buttons">
                 <button type="button" class="btn-modal-cancel" onclick="fecharModalExcluir()">Cancelar</button>
-                <button type="button" class="btn-modal-danger" onclick="confirmarExclusao()">Finalizar Exclusão</button>
+                <button type="button" class="btn-modal-danger" id="btn-confirmar-exclusao" onclick="confirmarExclusao()">Finalizar Exclusão</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: confirmar senha para editar o perfil -->
+    <div class="modal-overlay" id="modal-desbloquear">
+        <div class="modal-card">
+            <span class="material-symbols-outlined modal-icon icon-confirm">lock_person</span>
+            <h2>Confirme sua Senha</h2>
+            <p>Seus dados pessoais ficam protegidos. Digite sua senha de acesso para ver e editar o perfil.</p>
+            <div class="input-group style-modal-input">
+                <label>Sua Senha</label>
+                <div class="password-wrapper">
+                    <input type="password" id="input-senha-desbloquear" placeholder="Digite sua senha" autocomplete="current-password">
+                    <button type="button" class="toggle-button" onclick="togglePasswordVisibility('input-senha-desbloquear','img-senha-desbloquear')">
+                        <img src="https://api.iconify.design/material-symbols:visibility-outline.svg?color=%239ca3af" class="eye-icon" id="img-senha-desbloquear" alt="Olho">
+                    </button>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-modal-cancel" onclick="fecharModalDesbloquear()">Cancelar</button>
+                <button type="button" class="btn-modal-confirm" id="btn-confirmar-desbloquear" onclick="confirmarDesbloqueio()">Liberar Edição</button>
             </div>
         </div>
     </div>
@@ -279,6 +324,7 @@
     </div>
 
     <script src="../assets/api.js"></script>
+    <script src="../assets/alertas-horario.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

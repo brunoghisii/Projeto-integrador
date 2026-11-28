@@ -169,6 +169,32 @@
                             </div>
                         </div>
 
+                        <!-- Copiloto do atendimento: revisa esta consulta ao abrir -->
+                        <section class="copiloto-atd" id="copiloto-atd">
+                            <div class="copiloto-atd-topo">
+                                <button type="button" class="copiloto-atd-toggle" id="copiloto-atd-toggle" aria-expanded="true">
+                                    <span class="material-symbols-outlined">smart_toy</span>
+                                    <span>Copiloto do atendimento</span>
+                                    <span class="material-symbols-outlined copiloto-atd-seta">expand_more</span>
+                                </button>
+                                <span class="copiloto-atd-quando" id="copiloto-atd-quando"></span>
+                                <button type="button" class="copiloto-atd-btn" id="copiloto-atd-reanalisar" title="Gerar uma nova análise desta consulta">
+                                    <span class="material-symbols-outlined">refresh</span> Reanalisar
+                                </button>
+                            </div>
+                            <div class="copiloto-atd-corpo" id="copiloto-atd-corpo" aria-live="polite"></div>
+                        </section>
+
+                        <!-- Documentos enviados nesta consulta -->
+                        <section class="docs-atd" id="docs-atd">
+                            <div class="tramites-titulo">
+                                <span class="material-symbols-outlined" style="font-size:16px;">attach_file</span>
+                                Documentos do atendimento
+                                <span class="tramites-count" id="docs-atd-count">0</span>
+                            </div>
+                            <div id="docs-atd-lista"></div>
+                        </section>
+
                         <!-- Trâmites -->
                         <div class="tramites-section">
                             <div class="tramites-titulo">
@@ -195,12 +221,13 @@
                             </div>
                             <div class="add-tramite-form">
                                 <select id="tramite-tipo" class="tramite-select">
-                                    <option value="informacao">Informação</option>
-                                    <option value="documento">Documento</option>
-                                    <option value="solucao">Solução / Evolução</option>
-                                    <option value="sistema">Nota Interna</option>
+                                    <option value="em_analise">Em análise</option>
+                                    <option value="mais_informacoes">Pedir mais informações</option>
+                                    <option value="concluido">Atendimento concluído (final do tratamento)</option>
+                                    <option value="interna">Análise interna (paciente não vê)</option>
                                 </select>
-                                <textarea id="tramite-descricao" class="tramite-textarea" placeholder="Descreva o trâmite ou evolução clínica..."></textarea>
+                                <p class="tramite-aviso" id="tramite-aviso-visib"></p>
+                                <textarea id="tramite-descricao" class="tramite-textarea" maxlength="2000" placeholder="Descreva o trâmite..."></textarea>
                                 <button class="btn-add-tramite" id="btn-add-tramite">
                                     <span class="material-symbols-outlined" style="font-size:16px;">send</span>
                                     Registrar Trâmite
@@ -216,10 +243,31 @@
 
     <div class="menu-overlay-backdrop" id="menu-backdrop"></div>
 
+    <!-- Visualizador de documento -->
+    <div class="doc-viewer" id="doc-viewer" hidden>
+        <div class="doc-viewer-caixa" role="dialog" aria-modal="true" aria-labelledby="doc-viewer-nome">
+            <div class="doc-viewer-topo">
+                <span class="material-symbols-outlined" style="color:#046C4E;">description</span>
+                <strong id="doc-viewer-nome"></strong>
+                <button type="button" class="doc-viewer-btn" id="doc-viewer-nova-aba" hidden>
+                    <span class="material-symbols-outlined">open_in_new</span> Nova aba
+                </button>
+                <button type="button" class="doc-viewer-btn" id="doc-viewer-baixar">
+                    <span class="material-symbols-outlined">download</span> Baixar
+                </button>
+                <button type="button" class="doc-viewer-fechar" id="doc-viewer-fechar" aria-label="Fechar">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="doc-viewer-corpo" id="doc-viewer-corpo"></div>
+        </div>
+    </div>
+
     <!-- Overlay mobile para o painel de detalhe -->
     <div class="detalhe-overlay" id="detalhe-overlay"></div>
 
     <script src="../assets/api.js"></script>
+    <script src="../assets/alertas-horario.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

@@ -66,15 +66,28 @@
         <main class="main-content">
             <div class="topbar">
                 <h1>Financeiro</h1>
-                <p>Consulte o histórico de pagamentos das sessões finalizadas.</p>
+                <p>Acompanhe as cobranças das suas consultas.</p>
+            </div>
+
+            <div class="aviso-pagamento">
+                <span class="material-symbols-outlined">storefront</span>
+                <p><strong>O pagamento é feito pessoalmente com a Luana</strong>, na clínica ou combinado diretamente com ela.
+                Este site não recebe pagamentos nem envia cobranças por PIX. Aqui você só acompanha o que já foi pago e o que está em aberto.</p>
             </div>
 
             <section class="finance-controls">
                 <div class="summary-card">
                     <span class="material-symbols-outlined">check_circle</span>
                     <div>
-                        <p>Sessões Pagas</p>
+                        <p>Consultas pagas</p>
                         <h3 id="total-pagas">0</h3>
+                    </div>
+                </div>
+                <div class="summary-card summary-aberto">
+                    <span class="material-symbols-outlined">schedule</span>
+                    <div>
+                        <p>Em aberto</p>
+                        <h3 id="total-aberto">R$ 0,00</h3>
                     </div>
                 </div>
                 <div class="filter-group">
@@ -84,11 +97,11 @@
 
             <section class="table-wrapper">
                 <div class="finance-header">
-                    <span>Data</span>
-                    <span>Serviço</span>
+                    <span>Consulta</span>
+                    <span>Situação da consulta</span>
                     <span>Valor</span>
-                    <span>Status</span>
-                    <span style="text-align: center;">Ação</span>
+                    <span>Pagamento</span>
+                    <span>Pago em</span>
                 </div>
                 <div id="finance-list">
                 </div>
@@ -99,6 +112,7 @@
     <div class="menu-overlay-backdrop" id="menu-backdrop"></div>
 
     <script src="../assets/api.js"></script>
+    <script src="../assets/alertas-horario.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

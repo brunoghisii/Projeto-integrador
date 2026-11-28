@@ -26,6 +26,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { runMigrations } from './config/migrations.js';
 import { sincronizarDataset } from './copiloto/procedimentos/procedimentosRepo.js';
 import { limparSlotsExpirados } from './services/agendamentosService.js';
+import { estenderPredefinicoes, hojeLocal } from './services/agendaPredefinicaoService.js';
 
 const app = express();
 // Atras do tunel Cloudflare: confia no X-Forwarded-For do primeiro proxy (exigido pelo express-rate-limit)
@@ -111,6 +112,22 @@ app.use((_req, res) => {
 
 app.use(errorHandler);
 
+// Rotina diária da agenda: limpa horários vencidos e estende as predefinições
+// sem data de fim para manter 4 semanas à frente.
+let ultimoDiaRotinaAgenda = '';
+async function rotinaDiariaAgenda(): Promise<void> {
+  const hoje = hojeLocal();
+  if (ultimoDiaRotinaAgenda === hoje) return;
+  try {
+    await limparSlotsExpirados();
+    const gerados = await estenderPredefinicoes();
+    ultimoDiaRotinaAgenda = hoje;
+    console.log(`[Agenda] Rotina diária: horários vencidos removidos, ${gerados} horário(s) gerado(s) pelas predefinições.`);
+  } catch (err) {
+    console.error('[Agenda] Falha na rotina diária:', err instanceof Error ? err.message : 'erro');
+  }
+}
+
 const PORT = Number(process.env['SERVER_PORT'] ?? 3000);
 // 127.0.0.1: so aceita conexoes locais (o tunel Cloudflare conecta por localhost).
 // Use SERVER_HOST=0.0.0.0 para acessar pela rede Wi-Fi.
@@ -122,11 +139,12 @@ app.listen(PORT, HOST, async () => {
     await runMigrations();
     await sincronizarDataset().catch((err) =>
       console.error('[Copiloto] Falha ao sincronizar dataset de procedimentos:', err instanceof Error ? err.message : err));
-    await limparSlotsExpirados();
-    console.log('Slots expirados removidos da agenda.');
+    await rotinaDiariaAgenda();
   } catch (err) {
     console.error('Falha ao inicializar o banco (verifique DATABASE_URL):', (err as Error).message);
   }
+  // Confere de hora em hora; o trabalho só roda uma vez por dia.
+  setInterval(() => { rotinaDiariaAgenda().catch(() => undefined); }, 60 * 60 * 1000).unref();
 
   // ─── DESBLOQUEIO AUTOMÁTICO DE MULTI-VAGAS NO POSTGRES ───
   try {

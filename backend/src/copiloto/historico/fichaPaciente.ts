@@ -62,7 +62,7 @@ export async function carregarFichaPaciente(idPaciente: number): Promise<FichaPa
       [idPaciente, MAX_SESSOES],
     ),
     pool.query(
-      `SELECT e.resumo, d.data_upload
+      `SELECT e.resumo, d.data_upload, e.identidade_status, e.identidade_divergencias
          FROM copiloto_laudo_extracao e
          JOIN documento d ON d.id_documento = e.id_documento
         WHERE d.id_paciente = $1 AND e.resumo IS NOT NULL AND e.resumo NOT ILIKE 'Sem conteúdo clínico%'
@@ -79,8 +79,11 @@ export async function carregarFichaPaciente(idPaciente: number): Promise<FichaPa
   if (pac.observacoes?.trim()) linhas.push(`Observações clínicas da ficha: ${corta(pac.observacoes)}`);
   const anotacoes = (plano.rows[0] as { anotacoes_profissional?: string } | undefined)?.anotacoes_profissional;
   if (anotacoes?.trim()) linhas.push(`Avaliação/anotações da fisioterapeuta: ${anotacoes.trim().slice(0, 2000)}`);
-  for (const l of laudos.rows as { resumo: string; data_upload: string }[]) {
-    linhas.push(`Laudo enviado em ${dataBR(l.data_upload)} (achados extraídos): ${l.resumo.replace(/\s+/g, ' ').slice(0, 1500)}`);
+  for (const l of laudos.rows as { resumo: string; data_upload: string; identidade_status: string | null; identidade_divergencias: string[] | null }[]) {
+    const aviso = l.identidade_status === 'divergente'
+      ? ` [ATENÇÃO: a identificação deste laudo (${(l.identidade_divergencias ?? []).join(', ')}) NÃO confere com o cadastro; achados não confirmados, reavaliar com o paciente]`
+      : '';
+    linhas.push(`Laudo enviado em ${dataBR(l.data_upload)}${aviso} (achados extraídos): ${l.resumo.replace(/\s+/g, ' ').slice(0, 1500)}`);
   }
 
   for (const c of consultas.rows as Record<string, unknown>[]) {

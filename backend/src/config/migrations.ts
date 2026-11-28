@@ -1,7 +1,7 @@
 import pool from './database.js';
 
-export async function runMigrations(): Promise<void> {
-  const migrations: string[] = [
+// Exportado para testes poderem aplicar as mesmas migrations dentro de uma transação.
+export const MIGRATIONS: string[] = [
     `ALTER TABLE documento ADD COLUMN IF NOT EXISTS id_agendamento INT REFERENCES agendamento(id_agendamento) ON DELETE CASCADE`,
     `ALTER TABLE documento ADD COLUMN IF NOT EXISTS conteudo_base64 TEXT`,
     `ALTER TABLE documento ADD COLUMN IF NOT EXISTS tamanho_bytes INT`,
@@ -63,6 +63,8 @@ export async function runMigrations(): Promise<void> {
     `ALTER TABLE paciente ADD COLUMN IF NOT EXISTS observacoes TEXT`,
     // foto de perfil do paciente (base64)
     `ALTER TABLE paciente ADD COLUMN IF NOT EXISTS foto_base64 TEXT`,
+    // foto de perfil da profissional (NULL = foto padrão)
+    `ALTER TABLE profissional ADD COLUMN IF NOT EXISTS foto_base64 TEXT`,
     // copiloto clínico: catálogo de procedimentos (dataset em backend/dados/procedimentos_fisioterapia.json)
     `CREATE TABLE IF NOT EXISTS copiloto_procedimento (
       id VARCHAR(10) PRIMARY KEY,
@@ -146,8 +148,86 @@ export async function runMigrations(): Promise<void> {
       versao_dataset VARCHAR(20) NOT NULL,
       atualizado_em TIMESTAMP DEFAULT NOW()
     )`,
-  ];
+    // faturamento: uma cobrança por agendamento. O pagamento é feito pessoalmente
+    // com a profissional (o site não recebe pagamentos); aqui só se registra.
+    `CREATE TABLE IF NOT EXISTS faturamento (
+      id_faturamento SERIAL PRIMARY KEY,
+      id_agendamento INT NOT NULL UNIQUE REFERENCES agendamento(id_agendamento) ON DELETE CASCADE,
+      valor DECIMAL(10,2),
+      status VARCHAR(20) NOT NULL DEFAULT 'Pendente',
+      forma_pagamento VARCHAR(50),
+      data_pagamento TIMESTAMP,
+      criado_em TIMESTAMP DEFAULT NOW(),
+      atualizado_em TIMESTAMP DEFAULT NOW()
+    )`,
+    // predefinições de horário: regras que geram sozinhas os horários da agenda
+    `CREATE TABLE IF NOT EXISTS agenda_predefinicao (
+      id_predefinicao SERIAL PRIMARY KEY,
+      id_profissional INT NOT NULL REFERENCES profissional(id_profissional) ON DELETE CASCADE,
+      nome VARCHAR(80) NOT NULL,
+      dias_semana SMALLINT[] NOT NULL,
+      hora_inicio TIME NOT NULL,
+      hora_fim TIME NOT NULL,
+      intervalo_inicio TIME,
+      intervalo_fim TIME,
+      duracao_min INT NOT NULL,
+      vagas INT NOT NULL DEFAULT 1,
+      servico VARCHAR(20),
+      data_inicio DATE NOT NULL,
+      data_fim DATE,
+      ativa BOOLEAN NOT NULL DEFAULT TRUE,
+      gerado_ate DATE,
+      criado_em TIMESTAMP DEFAULT NOW(),
+      atualizado_em TIMESTAMP DEFAULT NOW(),
+      CONSTRAINT ck_pred_horas CHECK (hora_fim > hora_inicio),
+      CONSTRAINT ck_pred_intervalo CHECK (
+        (intervalo_inicio IS NULL AND intervalo_fim IS NULL) OR
+        (intervalo_inicio IS NOT NULL AND intervalo_fim IS NOT NULL AND intervalo_inicio >= hora_inicio
+          AND intervalo_fim > intervalo_inicio AND intervalo_fim <= hora_fim)),
+      CONSTRAINT ck_pred_duracao CHECK (duracao_min BETWEEN 5 AND 480),
+      CONSTRAINT ck_pred_vagas CHECK (vagas BETWEEN 1 AND 50),
+      CONSTRAINT ck_pred_servico CHECK (servico IS NULL OR servico IN ('Fisioterapia', 'Pilates', 'Ambos')),
+      CONSTRAINT ck_pred_datas CHECK (data_fim IS NULL OR data_fim >= data_inicio),
+      CONSTRAINT ck_pred_dias CHECK (cardinality(dias_semana) BETWEEN 1 AND 7 AND dias_semana <@ ARRAY[0,1,2,3,4,5,6]::SMALLINT[])
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_pred_profissional ON agenda_predefinicao(id_profissional)`,
+    // bloqueios: horário específico (horario preenchido) ou dia inteiro (horario NULL)
+    `CREATE TABLE IF NOT EXISTS agenda_bloqueio (
+      id_bloqueio SERIAL PRIMARY KEY,
+      id_profissional INT NOT NULL REFERENCES profissional(id_profissional) ON DELETE CASCADE,
+      data DATE NOT NULL,
+      horario TIME,
+      motivo VARCHAR(120),
+      criado_em TIMESTAMP DEFAULT NOW()
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_bloqueio_dia ON agenda_bloqueio(id_profissional, data) WHERE horario IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_bloqueio_horario ON agenda_bloqueio(id_profissional, data, horario) WHERE horario IS NOT NULL`,
+    // bloqueio de vários dias de uma vez: os dias do mesmo período compartilham id_lote
+    `ALTER TABLE agenda_bloqueio ADD COLUMN IF NOT EXISTS id_lote INT`,
+    `CREATE INDEX IF NOT EXISTS idx_bloqueio_lote ON agenda_bloqueio(id_profissional, id_lote)`,
+    // cada horário gerado guarda de qual predefinição veio (NULL = liberado à mão)
+    `ALTER TABLE disponibilidade_agenda ADD COLUMN IF NOT EXISTS id_predefinicao INT REFERENCES agenda_predefinicao(id_predefinicao) ON DELETE SET NULL`,
+    `CREATE INDEX IF NOT EXISTS idx_disp_prof_data ON disponibilidade_agenda(id_profissional, data_disponivel, horario)`,
+    `CREATE INDEX IF NOT EXISTS idx_disp_predefinicao ON disponibilidade_agenda(id_predefinicao)`,
+    // solicitação negada pela profissional (status continua 'Cancelado', para liberar o horário)
+    `ALTER TABLE agendamento ADD COLUMN IF NOT EXISTS negado BOOLEAN NOT NULL DEFAULT FALSE`,
+    `ALTER TABLE agendamento ADD COLUMN IF NOT EXISTS motivo_negativa TEXT`,
+    `ALTER TABLE agendamento ADD COLUMN IF NOT EXISTS negado_em TIMESTAMP`,
+    // conferência de identidade do laudo (resultado apenas; os dados lidos do laudo não são guardados)
+    `ALTER TABLE copiloto_laudo_extracao ADD COLUMN IF NOT EXISTS identidade_status VARCHAR(20)`,
+    `ALTER TABLE copiloto_laudo_extracao ADD COLUMN IF NOT EXISTS identidade_divergencias JSONB`,
+    // copiloto do atendimento: uma análise por consulta (refeita quando o conteúdo muda)
+    `CREATE TABLE IF NOT EXISTS copiloto_analise_atendimento (
+      id_agendamento INT PRIMARY KEY REFERENCES agendamento(id_agendamento) ON DELETE CASCADE,
+      id_profissional INT NOT NULL REFERENCES profissional(id_profissional) ON DELETE CASCADE,
+      assinatura VARCHAR(64) NOT NULL,
+      resultado JSONB NOT NULL,
+      gerado_em TIMESTAMP DEFAULT NOW()
+    )`,
+];
 
+export async function runMigrations(): Promise<void> {
+  const migrations = MIGRATIONS;
   // Executa migrations em série com um único cliente para não abrir múltiplas conexões
   const client = await pool.connect();
   try {

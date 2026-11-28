@@ -47,6 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         const data = await loginPaciente(email, senha);
+        if (!data || !data.token) throw new Error('Não foi possível entrar. Tente novamente.');
         localStorage.setItem('paciente_token', data.token);
         localStorage.setItem('paciente', JSON.stringify(data.paciente));
         showNotification('Login realizado com sucesso!');

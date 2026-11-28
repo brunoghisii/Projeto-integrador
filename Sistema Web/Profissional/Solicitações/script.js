@@ -311,15 +311,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btn-concluir-cancelar')?.addEventListener('click', async () => {
     if (!solicitacaoSelecionada) return;
     const btn = document.getElementById('btn-concluir-cancelar');
+    const motivo = document.getElementById('texto-cancelar')?.value.trim() || '';
+    if (motivo.length < 5) { showNotification('Escreva o motivo da negativa para o paciente (mínimo 5 caracteres).', 'error'); return; }
+    if (motivo.length > 1000) { showNotification('O motivo pode ter até 1000 caracteres.', 'error'); return; }
     btn.disabled = true;
     try {
-      await responderSolicitacao(solicitacaoSelecionada.id_solicitacao, { status: 'Cancelado' });
-      showNotification('Solicitação cancelada.');
+      await responderSolicitacao(solicitacaoSelecionada.id_solicitacao, { status: 'Negado', motivo });
+      showNotification('Solicitação negada. O paciente verá o motivo.');
       modalCancelarSub?.classList.remove('active');
       solicitacoesLista = solicitacoesLista.filter(s => s.id_solicitacao !== solicitacaoSelecionada.id_solicitacao);
       renderizarSolicitacoes(solicitacoesLista);
     } catch (err) {
-      showNotification(err.message || 'Erro ao cancelar.', 'error');
+      showNotification(err.message || 'Erro ao negar a solicitação.', 'error');
     } finally {
       btn.disabled = false;
     }

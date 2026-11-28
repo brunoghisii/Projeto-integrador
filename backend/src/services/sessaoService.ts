@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { inserirTramite } from './tramiteService.js';
+import * as faturamentoService from './faturamentoService.js';
 
 export interface SessaoInput {
   id_agendamento?: number;
@@ -68,6 +69,17 @@ export async function criar(data: SessaoInput) {
       "UPDATE agendamento SET status = 'Finalizado' WHERE id_agendamento = $1",
       [data.id_agendamento]
     );
+
+    // Leva valor e situação do pagamento para a cobrança do agendamento.
+    try {
+      await faturamentoService.registrarDaSessao(data.id_agendamento, {
+        valor: data.valor_sessao ?? null,
+        pago: Boolean(data.pago_na_sessao),
+        forma: data.forma_pagamento ?? null,
+      });
+    } catch (err) {
+      console.error('[faturamento] falha ao registrar da sessão:', err instanceof Error ? err.message : 'erro');
+    }
 
     const valor = data.valor_sessao ? `R$ ${Number(data.valor_sessao).toFixed(2).replace('.', ',')}` : '—';
     const forma = data.forma_pagamento || 'Não informado';
@@ -168,6 +180,10 @@ export async function confirmarPagamento(sessaoId: number, profissionalId: numbe
     [sessaoId, profissionalId, forma_pagamento ?? null]
   );
   if ((result.rowCount ?? 0) === 0) throw new Error('Sessão não encontrada');
+  const sessao = result.rows[0] as { id_agendamento?: number | null; forma_pagamento?: string | null };
+  if (sessao.id_agendamento) {
+    await faturamentoService.marcarPagoPorAgendamento(sessao.id_agendamento, sessao.forma_pagamento);
+  }
   return result.rows[0];
 }
 

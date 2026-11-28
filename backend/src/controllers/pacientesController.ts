@@ -25,6 +25,22 @@ export async function getById(req: Request, res: Response): Promise<void> {
   }
 }
 
+export async function revelarCpf(req: Request, res: Response): Promise<void> {
+  const id = Number(req.params['id']);
+  const { senha } = (req.body ?? {}) as { senha?: unknown };
+  if (!Number.isInteger(id) || id <= 0 || typeof senha !== 'string' || !senha) {
+    res.status(400).json(errorResponse('Senha obrigatória', 'VALIDATION_ERROR'));
+    return;
+  }
+  try {
+    const cpf = await pacientesService.revelarCpfComSenha(id, req.profissional!.id, senha);
+    res.status(200).json(successResponse({ cpf }));
+  } catch (err) {
+    const msg = err instanceof Error && err.message === 'Paciente nao encontrado' ? 'Paciente não encontrado' : 'Senha incorreta';
+    res.status(400).json(errorResponse(msg, 'AUTH_ERROR'));
+  }
+}
+
 export async function create(req: Request, res: Response): Promise<void> {
   try {
     const data = await pacientesService.create(req.body as Parameters<typeof pacientesService.create>[0]);

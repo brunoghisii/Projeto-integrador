@@ -1,19 +1,30 @@
 const eyeOpenURL = 'https://api.iconify.design/material-symbols:visibility-outline.svg?color=%239ca3af';
 const eyeClosedURL = 'https://api.iconify.design/material-symbols:visibility-off-outline.svg?color=%239ca3af';
 
+const FOTO_PADRAO = '../assets/avatar-padrao.svg';
+const FOTO_MAX_BYTES = 2 * 1024 * 1024;
+
 let dadosFormularioTemporarios = null;
+// Autorização de edição (10 min) recebida ao confirmar a senha; some ao sair da edição.
+let tokenEdicao = null;
+const PROTEGIDO = 'Protegido — clique em Editar Perfil';
+const CAMPOS_PRIVADOS = ['reg-nascimento', 'contato-email', 'contato-telefone', 'end-cep', 'end-logradouro',
+  'end-numero', 'end-bairro', 'end-complemento', 'end-cidade', 'end-uf'];
 let modoEdicaoAtivo = false;
-let fotoBase64Nova = null;
+// undefined = foto não mudou; null = voltar à padrão; string = nova foto (data URL)
+let fotoBase64Nova = undefined;
 let pacienteCpfAtual = null;
+let cpfMascaradoAtual = null;
 let timerCpfPaciente = null;
 
 // ── Campos editáveis (CPF e email são somente leitura) ────────
+// Data de nascimento e CPF não são alterados pelo paciente (dados de identificação).
 const CAMPOS_EDITAVEIS = [
-  'reg-nome', 'reg-nascimento',
+  'reg-nome',
   'contato-telefone',
   'end-cep', 'end-logradouro', 'end-numero', 'end-bairro',
   'end-complemento', 'end-cidade', 'end-uf',
-  'acesso-senha', 'acesso-confirmar',
+  'acesso-senha-atual', 'acesso-senha', 'acesso-confirmar',
 ];
 
 function togglePasswordVisibility(fieldId, imgId) {
@@ -26,30 +37,66 @@ function togglePasswordVisibility(fieldId, imgId) {
   }
 }
 
-function previewImage() {
+// Reduz a foto para no máximo 400 px (JPEG) antes de enviar: fica leve no banco.
+function reduzirFoto(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+    reader.onload = (e) => {
+      const original = e.target.result;
+      const img = new Image();
+      img.onerror = () => reject(new Error('O arquivo não é uma imagem válida.'));
+      img.onload = () => {
+        try {
+          const lado = 400;
+          const escala = Math.min(1, lado / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * escala);
+          canvas.height = Math.round(img.height * escala);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { resolve(original); return; }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        } catch { resolve(original); }
+      };
+      img.src = original;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function previewImage() {
   const fileInput = document.getElementById('upload-photo');
   const profileImg = document.getElementById('profile-img');
-  if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+  if (!modoEdicaoAtivo || !fileInput || !fileInput.files || !fileInput.files[0]) return;
 
   const file = fileInput.files[0];
-  if (!file.type.startsWith('image/')) {
-    showNotification('Selecione um arquivo de imagem válido.', 'error');
-    fileInput.value = '';
+  fileInput.value = '';
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    showNotification('Use uma foto JPG, PNG ou WEBP.', 'error');
     return;
   }
-  if (file.size > 3 * 1024 * 1024) {
-    showNotification('A imagem deve ter no máximo 3 MB.', 'error');
-    fileInput.value = '';
+  if (file.size > 8 * 1024 * 1024) {
+    showNotification('A imagem deve ter no máximo 8 MB.', 'error');
     return;
   }
+  try {
+    const dataUrl = await reduzirFoto(file);
+    if (dataUrl.length * 0.75 > FOTO_MAX_BYTES) { showNotification('A foto ficou grande demais. Escolha outra.', 'error'); return; }
+    if (profileImg) profileImg.src = dataUrl;
+    fotoBase64Nova = dataUrl;
+    document.getElementById('btn-remover-foto').hidden = false;
+  } catch (err) {
+    showNotification(err.message || 'Não foi possível usar esta imagem.', 'error');
+  }
+}
 
-  const reader = new FileReader();
-  reader.onload = function (e) {
-    const base64 = e.target.result;
-    if (profileImg) profileImg.src = base64;
-    fotoBase64Nova = base64;
-  };
-  reader.readAsDataURL(file);
+function usarFotoPadrao() {
+  if (!modoEdicaoAtivo) return;
+  fotoBase64Nova = null;
+  const profileImg = document.getElementById('profile-img');
+  if (profileImg) profileImg.src = FOTO_PADRAO;
+  document.getElementById('btn-remover-foto').hidden = true;
 }
 
 // ── Modo visualização / edição ────────────────────────────────
@@ -64,10 +111,17 @@ function ativarModoVisualizacao() {
   const emailEl = document.getElementById('contato-email');
   if (emailEl) { emailEl.disabled = true; emailEl.classList.add('campo-readonly'); }
   // Limpar senha
-  const s = document.getElementById('acesso-senha');
-  const c = document.getElementById('acesso-confirmar');
-  if (s) s.value = '';
-  if (c) c.value = '';
+  ['acesso-senha-atual', 'acesso-senha', 'acesso-confirmar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  // Foto só muda em "Editar Perfil"
+  const badge = document.getElementById('upload-badge');
+  const up = document.getElementById('upload-photo');
+  if (badge) badge.hidden = true;
+  if (up) up.disabled = true;
+  const rem = document.getElementById('btn-remover-foto');
+  if (rem) rem.hidden = true;
 
   document.getElementById('btn-liberar-edicao')?.style && (document.getElementById('btn-liberar-edicao').style.display = 'inline-flex');
   document.getElementById('btn-salvar')?.style && (document.getElementById('btn-salvar').style.display = 'none');
@@ -76,6 +130,7 @@ function ativarModoVisualizacao() {
 }
 
 function ativarModoEdicao() {
+  if (!tokenEdicao) { abrirModalDesbloquear(); return; }
   modoEdicaoAtivo = true;
   CAMPOS_EDITAVEIS.forEach(id => {
     const el = document.getElementById(id);
@@ -84,6 +139,14 @@ function ativarModoEdicao() {
   // E-mail permanece readonly
   const emailEl2 = document.getElementById('contato-email');
   if (emailEl2) { emailEl2.disabled = true; emailEl2.classList.add('campo-readonly'); }
+  // Foto liberada
+  const badge = document.getElementById('upload-badge');
+  const up = document.getElementById('upload-photo');
+  if (badge) badge.hidden = false;
+  if (up) up.disabled = false;
+  const img = document.getElementById('profile-img');
+  const rem = document.getElementById('btn-remover-foto');
+  if (rem) rem.hidden = !img || img.getAttribute('src') === FOTO_PADRAO;
 
   document.getElementById('btn-liberar-edicao')?.style && (document.getElementById('btn-liberar-edicao').style.display = 'none');
   document.getElementById('btn-salvar')?.style && (document.getElementById('btn-salvar').style.display = 'inline-flex');
@@ -166,6 +229,8 @@ function fecharModalExcluir() {
   if (modal) modal.classList.remove('active');
   const motivoSelect = document.getElementById('motivo-exclusao');
   if (motivoSelect) motivoSelect.value = '';
+  const senha = document.getElementById('senha-exclusao');
+  if (senha) senha.value = '';
 }
 
 async function confirmarExclusao() {
@@ -174,15 +239,22 @@ async function confirmarExclusao() {
     showNotification('Selecione o motivo da exclusão.', 'error');
     return;
   }
+  const senha = document.getElementById('senha-exclusao')?.value || '';
+  if (!senha) { showNotification('Digite sua senha para confirmar.', 'error'); return; }
+  const btn = document.getElementById('btn-confirmar-exclusao');
+  if (btn) btn.disabled = true;
   try {
-    await excluirContaPaciente(motivoSelect.value);
+    await excluirContaPaciente(motivoSelect.value, senha);
     localStorage.removeItem('paciente_token');
     localStorage.removeItem('paciente');
     showNotification('Conta excluída com sucesso.');
     setTimeout(() => { window.location.href = '../login/index.html'; }, 1000);
   } catch (err) {
     showNotification(err.message || 'Erro ao excluir conta.', 'error');
+    if (btn) btn.disabled = false;
+    return;
   }
+  if (btn) btn.disabled = false;
   fecharModalExcluir();
 }
 
@@ -194,20 +266,80 @@ function fecharModalSalvar() {
 
 async function confirmarSalvamento() {
   if (!dadosFormularioTemporarios) return;
+  const btn = document.getElementById('btn-confirmar-salvar');
+  if (btn) btn.disabled = true;
   try {
-    await atualizarPerfilPaciente(dadosFormularioTemporarios);
-    const headerNome = document.getElementById('txt-nome-header');
-    if (headerNome) headerNome.textContent = dadosFormularioTemporarios.nome;
+    await atualizarPerfilPaciente({ ...dadosFormularioTemporarios, token_edicao: tokenEdicao });
     showNotification('Perfil atualizado com sucesso!');
-    ativarModoVisualizacao();
+    await voltarParaProtegido();
   } catch (err) {
     showNotification(err.message || 'Erro ao salvar perfil.', 'error');
+    // Autorização vencida: volta a proteger e pede a senha de novo ao editar.
+    if (/expirou|Editar Perfil/.test(err.message || '')) await voltarParaProtegido();
+  } finally {
+    if (btn) btn.disabled = false;
   }
   fecharModalSalvar();
 }
 
+// ── Desbloqueio com senha ─────────────────────────────────────
+
+function abrirModalDesbloquear() {
+  const modal = document.getElementById('modal-desbloquear');
+  const input = document.getElementById('input-senha-desbloquear');
+  if (input) input.value = '';
+  modal?.classList.add('active');
+  setTimeout(() => input?.focus(), 50);
+}
+
+function fecharModalDesbloquear() {
+  document.getElementById('modal-desbloquear')?.classList.remove('active');
+  const input = document.getElementById('input-senha-desbloquear');
+  if (input) input.value = '';
+}
+
+async function confirmarDesbloqueio() {
+  const input = document.getElementById('input-senha-desbloquear');
+  const senha = input?.value || '';
+  if (!senha) { showNotification('Digite sua senha.', 'error'); return; }
+  const btn = document.getElementById('btn-confirmar-desbloquear');
+  if (btn) btn.disabled = true;
+  try {
+    const dados = await desbloquearPerfilPaciente(senha);
+    tokenEdicao = dados?.token_edicao || null;
+    if (!tokenEdicao) throw new Error('Não foi possível liberar a edição.');
+    fecharModalDesbloquear();
+    preencherFormulario(dados);
+    ativarModoEdicao();
+  } catch (err) {
+    showNotification(err.message || 'Senha incorreta.', 'error');
+    if (input) { input.value = ''; input.focus(); }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// Sai da edição: descarta a autorização e volta a mostrar os dados protegidos.
+async function voltarParaProtegido() {
+  tokenEdicao = null;
+  fotoBase64Nova = undefined;
+  try {
+    const perfil = await obterPerfilPaciente();
+    if (perfil) preencherFormulario(perfil);
+  } catch { /* mantém a tela */ }
+  ativarModoVisualizacao();
+}
+
 function preencherFormulario(dados) {
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+  const protegido = !!dados.protegido;
+  // Placeholder avisa que o campo está protegido (e some quando os dados completos chegam).
+  CAMPOS_PRIVADOS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!el.dataset.placeholderOriginal) el.dataset.placeholderOriginal = el.getAttribute('placeholder') || '';
+    el.setAttribute('placeholder', protegido ? (id === 'end-uf' ? '••' : PROTEGIDO) : el.dataset.placeholderOriginal);
+  });
 
   let nascimentoFormatado = '';
   if (dados.nascimento) {
@@ -216,14 +348,13 @@ function preencherFormulario(dados) {
   }
 
   set('reg-nome', dados.nome);
-  // CPF: guardado em variável, exibido mascarado
-  if (dados.cpf) {
-    pacienteCpfAtual = dados.cpf;
-    mascarCpfPaciente();
-  }
-  set('reg-nascimento', nascimentoFormatado);
-  set('contato-email', dados.email);
-  set('contato-telefone', formatarTelefone(dados.telefone));
+  cpfMascaradoAtual = dados.cpf_mascarado || null;
+  // CPF: o servidor só manda mascarado; o completo exige a senha.
+  pacienteCpfAtual = null;
+  mascarCpfPaciente();
+  set('reg-nascimento', protegido ? '••/••/••••' : nascimentoFormatado);
+  set('contato-email', protegido ? dados.email_mascarado : dados.email);
+  set('contato-telefone', protegido ? dados.telefone_mascarado : formatarTelefone(dados.telefone));
   set('end-cep', dados.cep ? dados.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2') : '');
   set('end-logradouro', dados.logradouro);
   set('end-numero', dados.numero);
@@ -237,8 +368,12 @@ function preencherFormulario(dados) {
   set('acesso-confirmar', '');
 
   // Foto de perfil
+  // Sem foto salva, mostra a foto padrão.
   const profileImg = document.getElementById('profile-img');
-  if (profileImg && dados.foto_base64) profileImg.src = dados.foto_base64;
+  if (profileImg) {
+    profileImg.src = dados.foto_base64 || FOTO_PADRAO;
+    profileImg.onerror = () => { profileImg.onerror = null; profileImg.src = FOTO_PADRAO; };
+  }
 
   const headerNome = document.getElementById('txt-nome-header');
   if (headerNome) headerNome.textContent = dados.nome || '';
@@ -249,7 +384,7 @@ function preencherFormulario(dados) {
 function mascarCpfPaciente() {
   const el = document.getElementById('cpf-paciente-display');
   const btn = document.getElementById('btn-reveal-cpf-paciente');
-  if (el) el.textContent = '•••.•••.•••-••';
+  if (el) el.textContent = cpfMascaradoAtual || '•••.•••.•••-••';
   if (el) el.style.letterSpacing = '2px';
   if (btn) btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;">lock</span>';
   if (timerCpfPaciente) { clearTimeout(timerCpfPaciente); timerCpfPaciente = null; }
@@ -325,18 +460,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (e.key === 'Enter') confirmarRevealCpfPaciente();
   });
 
-  // Botão liberar edição
-  document.getElementById('btn-liberar-edicao')?.addEventListener('click', ativarModoEdicao);
+  // Botão liberar edição: primeiro confirma a senha de acesso
+  document.getElementById('btn-liberar-edicao')?.addEventListener('click', abrirModalDesbloquear);
+  document.getElementById('input-senha-desbloquear')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') confirmarDesbloqueio();
+  });
 
   // Botão cancelar edição
-  document.getElementById('btn-cancelar-edicao')?.addEventListener('click', async () => {
-    fotoBase64Nova = null;
-    try {
-      const perfil = await obterPerfilPaciente();
-      if (perfil) preencherFormulario(perfil);
-    } catch {}
-    ativarModoVisualizacao();
-  });
+  document.getElementById('btn-remover-foto')?.addEventListener('click', usarFotoPadrao);
+
+  document.getElementById('btn-cancelar-edicao')?.addEventListener('click', voltarParaProtegido);
 
   // Submissão do formulário
   const formPerf = document.getElementById('form-perfil');
@@ -345,23 +478,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       e.preventDefault();
       if (!modoEdicaoAtivo) return;
 
-      const nascimentoLimpo = document.getElementById('reg-nascimento')?.value.replace(/\D/g, '') || '';
       const telefoneLimpo = document.getElementById('contato-telefone')?.value.replace(/\D/g, '') || '';
       const cepLimpo = document.getElementById('end-cep')?.value.replace(/\D/g, '') || '';
 
-      if (nascimentoLimpo.length !== 8) { showNotification('Data de nascimento incompleta.', 'error'); return; }
       if (telefoneLimpo.length < 10) { showNotification('Telefone inválido.', 'error'); return; }
       if (cepLimpo.length !== 8) { showNotification('CEP incompleto.', 'error'); return; }
 
+      const nome = (document.getElementById('reg-nome')?.value || '').trim();
+      if (nome.length < 3 || nome.length > 100) { showNotification('Informe seu nome completo.', 'error'); return; }
+
+      const senhaAtual = document.getElementById('acesso-senha-atual')?.value || '';
       const senha = document.getElementById('acesso-senha')?.value || '';
       const confirmar = document.getElementById('acesso-confirmar')?.value || '';
-      if (senha !== confirmar) {
-        showNotification('As senhas não coincidem!', 'error');
-        return;
+      if (senha || confirmar) {
+        if (senha !== confirmar) { showNotification('As senhas não coincidem!', 'error'); return; }
+        if (senha.length < 8 || !/[A-Za-zÀ-ÿ]/.test(senha) || !/\d/.test(senha)) {
+          showNotification('A nova senha precisa de 8 caracteres ou mais, com letras e números.', 'error'); return;
+        }
+        if (!senhaAtual) { showNotification('Informe sua senha atual para trocar a senha.', 'error'); return; }
       }
 
       dadosFormularioTemporarios = {
-        nome: document.getElementById('reg-nome')?.value || '',
+        nome,
         telefone: telefoneLimpo,
         cep: cepLimpo,
         logradouro: document.getElementById('end-logradouro')?.value || '',
@@ -371,7 +509,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         cidade: document.getElementById('end-cidade')?.value || '',
         estado: document.getElementById('end-uf')?.value || '',
         novaSenha: senha || undefined,
-        foto_base64: fotoBase64Nova || undefined,
+        senhaAtual: senha ? senhaAtual : undefined,
+        // null = voltar à foto padrão; undefined = não mexe na foto
+        foto_base64: fotoBase64Nova === undefined ? undefined : (fotoBase64Nova || ''),
       };
 
       const modal = document.getElementById('modal-salvar');

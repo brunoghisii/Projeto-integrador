@@ -636,3 +636,15 @@ body {
 .laudo-ia-erro { color: #991B1B; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .laudo-ia-tentar { border: 1px solid #FCA5A5; background: #fff; color: #B91C1C; border-radius: 999px; padding: 4px 12px; font-size: 0.75rem; font-weight: 600; cursor: pointer; font-family: inherit; }
 .laudo-ia-aviso { margin-top: 10px; font-size: 0.68rem; color: #9CA3AF; }
+
+/* Computador: a barra lateral fica do tamanho da tela e não estica com o conteúdo
+   (senão a logo e o menu se afastam quando a página fica longa). */
+@media (min-width: 951px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        align-self: flex-start;
+    }
+}

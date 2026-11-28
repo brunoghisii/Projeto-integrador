@@ -1,6 +1,12 @@
 backend/node_modules/
 node_modules/
-.env
 dist/
-# Claude settings
+
+# Variaveis de ambiente (qualquer .env*, exceto o exemplo)
+.env*
+!.env.example
+
+# Arquivos do Claude Code (fora do repositorio)
 .claude/
+CLAUDE.md
+

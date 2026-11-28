@@ -89,7 +89,7 @@ export async function getConsultas(req: Request, res: Response): Promise<void> {
       `WITH numerados AS (
          SELECT
            a.id_agendamento, a.data_consulta, a.horario, a.status,
-           a.observacoes, a.id_reagendado_de, a.id_paciente,
+           a.observacoes, a.id_reagendado_de, a.id_paciente, a.negado, a.motivo_negativa,
            ROW_NUMBER() OVER (ORDER BY a.id_agendamento ASC) AS num_consulta
          FROM agendamento a
          WHERE a.id_profissional = $1
@@ -98,6 +98,7 @@ export async function getConsultas(req: Request, res: Response): Promise<void> {
          n.id_agendamento,
          'CON-' || LPAD(n.num_consulta::text, 4, '0') AS codigo,
          n.data_consulta, n.horario, n.status, n.observacoes,
+         n.negado, n.motivo_negativa,
          n.id_reagendado_de,
          nr.num_consulta AS num_reagendado_de,
          p.id_paciente, p.nome AS nome_paciente, p.telefone AS telefone_paciente,
@@ -113,6 +114,7 @@ export async function getConsultas(req: Request, res: Response): Promise<void> {
        WHERE 1=1 ${whereExtra}
        GROUP BY n.id_agendamento, n.data_consulta, n.horario, n.status,
                 n.observacoes, n.id_reagendado_de, n.num_consulta,
+                n.negado, n.motivo_negativa,
                 nr.num_consulta,
                 p.id_paciente, p.nome, p.telefone,
                 s.id_sessao, s.valor_sessao, s.forma_pagamento, s.status_pagamento,

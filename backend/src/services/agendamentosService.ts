@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { inserirTramite } from './tramiteService.js';
+import { motivoBloqueio } from './agendaPredefinicaoService.js';
 
 interface AgendamentoData {
   id_paciente: number;
@@ -203,10 +204,12 @@ export async function limparSlotsExpirados() {
 export async function getDisponibilidade(profissionalId: number) {
   await limparSlotsExpirados();
   const result = await pool.query(
-    `SELECT id_disponibilidade, data_disponivel, horario, vagas, servico
-     FROM disponibilidade_agenda
-     WHERE id_profissional = $1 AND data_disponivel >= CURRENT_DATE
-     ORDER BY data_disponivel, horario`,
+    `SELECT da.id_disponibilidade, da.data_disponivel, da.horario, da.vagas, da.servico,
+            da.id_predefinicao, p.nome AS nome_predefinicao
+     FROM disponibilidade_agenda da
+     LEFT JOIN agenda_predefinicao p ON p.id_predefinicao = da.id_predefinicao
+     WHERE da.id_profissional = $1 AND da.data_disponivel >= CURRENT_DATE
+     ORDER BY da.data_disponivel, da.horario`,
     [profissionalId]
   );
   return result.rows;
@@ -214,6 +217,11 @@ export async function getDisponibilidade(profissionalId: number) {
 
 export async function addDisponibilidade(profissionalId: number, data: { data: string; horario: string; vagas: number; servico?: string }) {
   const servico = typeof data.servico === 'string' && data.servico.trim() ? data.servico.trim().slice(0, 120) : null;
+  // Horário avulso não pode ser liberado em dia ou horário bloqueado.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(data.data)) && /^\d{2}:\d{2}/.test(String(data.horario))) {
+    const bloqueio = await motivoBloqueio(profissionalId, String(data.data), String(data.horario));
+    if (bloqueio) throw new Error(bloqueio);
+  }
   const result = await pool.query(
     `INSERT INTO disponibilidade_agenda (id_profissional, data_disponivel, horario, vagas, servico)
      VALUES ($1,$2,$3,$4,$5) RETURNING *`,

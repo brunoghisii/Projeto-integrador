@@ -164,12 +164,160 @@
                     </div>
                 </section>
             </div>
+
+            <!-- Horários com paciente que uma alteração não mexeu (preenchido via JS) -->
+            <section class="predef-conflitos" id="painel-conflitos" hidden>
+                <div class="predef-conflitos-topo">
+                    <span class="material-symbols-outlined">event_busy</span>
+                    <strong id="conflitos-titulo">Horários com paciente que não foram alterados</strong>
+                    <button type="button" class="predef-link" id="btn-fechar-conflitos">Fechar</button>
+                </div>
+                <p class="label-mini">Esses horários continuam na agenda porque já têm paciente. Decida se vai manter, reagendar ou cancelar pela tela de Agendados.</p>
+                <ul class="predef-conflitos-lista" id="conflitos-lista"></ul>
+            </section>
+
+            <div class="predef-grid">
+                <section class="config-card">
+                    <div class="predef-cabecalho">
+                        <div>
+                            <h2 class="predef-titulo">Predefinições de horário</h2>
+                            <p class="small">Regras que liberam os horários sozinhas, toda semana.</p>
+                        </div>
+                        <button type="button" class="predef-btn-novo" id="btn-nova-predef">
+                            <span class="material-symbols-outlined">add</span> Nova predefinição
+                        </button>
+                    </div>
+
+                    <form class="predef-form" id="form-predef" hidden novalidate>
+                        <h3 class="predef-form-titulo" id="predef-form-titulo">Nova predefinição</h3>
+
+                        <div class="input-group">
+                            <label for="predef-nome">Nome</label>
+                            <input type="text" id="predef-nome" class="predef-input" maxlength="80" placeholder="Ex.: Expediente normal, Pilates manhã" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Dias da semana</label>
+                            <div class="predef-dias" id="predef-dias">
+                                <button type="button" data-dia="1">Seg</button>
+                                <button type="button" data-dia="2">Ter</button>
+                                <button type="button" data-dia="3">Qua</button>
+                                <button type="button" data-dia="4">Qui</button>
+                                <button type="button" data-dia="5">Sex</button>
+                                <button type="button" data-dia="6">Sáb</button>
+                                <button type="button" data-dia="0">Dom</button>
+                            </div>
+                        </div>
+
+                        <div class="predef-linha">
+                            <div class="input-group">
+                                <label for="predef-inicio">Início do expediente</label>
+                                <input type="time" id="predef-inicio" class="predef-input" value="08:00" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="predef-fim">Fim do expediente</label>
+                                <input type="time" id="predef-fim" class="predef-input" value="18:00" required>
+                            </div>
+                        </div>
+
+                        <div class="predef-linha">
+                            <div class="input-group">
+                                <label for="predef-int-inicio">Intervalo: início <span class="predef-opcional">(opcional)</span></label>
+                                <input type="time" id="predef-int-inicio" class="predef-input">
+                            </div>
+                            <div class="input-group">
+                                <label for="predef-int-fim">Intervalo: fim</label>
+                                <input type="time" id="predef-int-fim" class="predef-input">
+                            </div>
+                        </div>
+
+                        <div class="predef-linha">
+                            <div class="input-group">
+                                <label for="predef-duracao">Duração da sessão (min)</label>
+                                <input type="number" id="predef-duracao" min="5" max="480" step="5" value="50" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="predef-vagas">Vagas por horário</label>
+                                <input type="number" id="predef-vagas" min="1" max="50" value="1" required>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="predef-servico">Tipo de atendimento <span class="predef-opcional">(opcional)</span></label>
+                            <select class="type-select" id="predef-servico">
+                                <option value="">Sem tipo definido</option>
+                                <option value="Fisioterapia">Fisioterapia</option>
+                                <option value="Pilates">Pilates</option>
+                                <option value="Ambos">Ambos (Fisioterapia ou Pilates)</option>
+                            </select>
+                        </div>
+
+                        <div class="predef-linha">
+                            <div class="input-group">
+                                <label for="predef-data-inicio">Vale a partir de</label>
+                                <input type="date" id="predef-data-inicio" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="predef-data-fim">Até <span class="predef-opcional">(vazio = sem data de fim)</span></label>
+                                <input type="date" id="predef-data-fim">
+                            </div>
+                        </div>
+
+                        <label class="predef-check">
+                            <input type="checkbox" id="predef-ativa" checked> Ativa (gera os horários agora)
+                        </label>
+
+                        <div class="predef-previa" id="predef-previa" aria-live="polite">Preencha os campos para ver a prévia.</div>
+                        <p class="predef-erro" id="predef-erro" hidden></p>
+
+                        <div class="predef-acoes">
+                            <button type="button" class="predef-btn-sec" id="btn-cancelar-predef">Cancelar</button>
+                            <button type="submit" class="predef-btn-pri" id="btn-salvar-predef">Salvar predefinição</button>
+                        </div>
+                    </form>
+
+                    <div class="predef-lista" id="predef-lista"></div>
+                </section>
+
+                <section class="summary-card">
+                    <h2>Bloqueios</h2>
+                    <p class="small">Folga, feriado ou compromisso. As predefinições nunca liberam um horário bloqueado.</p>
+
+                    <form class="predef-form predef-form-bloqueio" id="form-bloqueio" novalidate>
+                        <div class="predef-linha">
+                            <div class="input-group">
+                                <label for="bloq-data">De</label>
+                                <input type="date" id="bloq-data" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="bloq-data-fim">Até <span class="predef-opcional">(vazio = só um dia)</span></label>
+                                <input type="date" id="bloq-data-fim">
+                            </div>
+                        </div>
+                        <label class="predef-check">
+                            <input type="checkbox" id="bloq-dia-inteiro" checked> Dia inteiro (desmarque para bloquear só um horário em cada dia)
+                        </label>
+                        <div class="input-group" id="bloq-horario-grupo" hidden>
+                            <label for="bloq-horario">Horário</label>
+                            <input type="time" id="bloq-horario" class="predef-input">
+                        </div>
+                        <div class="input-group">
+                            <label for="bloq-motivo">Motivo <span class="predef-opcional">(opcional)</span></label>
+                            <input type="text" id="bloq-motivo" class="predef-input" maxlength="120" placeholder="Ex.: Feriado, consulta médica">
+                        </div>
+                        <button type="submit" class="predef-btn-pri predef-btn-largo" id="btn-bloquear">Bloquear</button>
+                    </form>
+
+                    <div class="predef-lista" id="bloqueios-lista"></div>
+                </section>
+            </div>
         </main>
     </div>
 
     <div class="menu-overlay-backdrop" id="menu-backdrop"></div>
 
     <script src="../assets/api.js"></script>
+    <script src="../assets/alertas-horario.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

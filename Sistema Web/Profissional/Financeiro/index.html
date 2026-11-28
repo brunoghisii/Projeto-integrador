@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
     <script src="../assets/api.js" defer></script>
+    <script src="../assets/alertas-horario.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -98,7 +99,7 @@
                 <div class="topbar-header" style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
                         <h1>Gestão Financeira</h1>
-                        <p>Monitore o faturamento das sessões concluídas e acompanhe o fluxo de caixa.</p>
+                        <p>Cada agendamento gera uma cobrança. O pagamento é feito pessoalmente com você; aqui você só registra o que recebeu.</p>
                     </div>
                     <div class="notifications-container no-print">
                         <button class="icon-btn-bell" id="bell-button">
@@ -116,19 +117,19 @@
             <!-- MÉTRICAS DE SESSÕES -->
             <section class="finance-metrics">
                 <div class="metric-card metric-green">
-                    <p>Total Pago</p>
+                    <p>Recebido</p>
                     <h3 id="total-pago">R$ 0,00</h3>
-                    <small id="cnt-pago">0 sessões</small>
+                    <small id="cnt-pago">0 consultas</small>
                 </div>
                 <div class="metric-card metric-red">
-                    <p>Pendente</p>
+                    <p>A receber</p>
                     <h3 id="total-pendente">R$ 0,00</h3>
-                    <small id="cnt-pendente">0 sessões</small>
+                    <small id="cnt-pendente">0 consultas</small>
                 </div>
                 <div class="metric-card">
-                    <p>Total Faturado</p>
+                    <p>Total faturado</p>
                     <h3 id="total-faturamento">R$ 0,00</h3>
-                    <small id="total-sessoes">0 sessões</small>
+                    <small id="total-sessoes">0 consultas</small>
                 </div>
             </section>
 
@@ -138,8 +139,9 @@
             </div>
 
             <div class="legenda-pagamento no-print">
-                <span class="leg-item leg-verde">Verde = Pago</span>
-                <span class="leg-item leg-vermelho">Vermelho = Pendente</span>
+                <span class="leg-item leg-verde">Verde = Recebido</span>
+                <span class="leg-item leg-vermelho">Vermelho = A receber</span>
+                <span class="leg-item leg-amarelo">Amarelo = Valor a combinar</span>
             </div>
 
             <div class="print-header-only" style="display: none; margin-bottom: 25px; border-bottom: 2px solid #046C4E; padding-bottom: 10px;">
@@ -150,8 +152,8 @@
             <section class="table-container" id="finance-content-box">
                 <div class="empty-state" id="finance-empty">
                     <span class="material-symbols-outlined">payments</span>
-                    <p>Ainda não há sessões registradas para este período.</p>
-                    <span>Os lançamentos aparecerão após registrar as sessões na área de Agendados.</span>
+                    <p>Nenhum agendamento neste período.</p>
+                    <span>Cada agendamento gera automaticamente uma cobrança aqui.</span>
                 </div>
 
                 <div id="finance-table-wrapper" style="display: none; width: 100%;">
@@ -159,10 +161,10 @@
                         <thead>
                             <tr>
                                 <th>Paciente</th>
-                                <th>Data</th>
-                                <th>Sessão #</th>
+                                <th>Consulta</th>
+                                <th>Situação</th>
                                 <th>Valor</th>
-                                <th>Forma</th>
+                                <th>Recebido em</th>
                                 <th style="text-align:center;">Status</th>
                                 <th style="text-align:center;">Ação</th>
                             </tr>

@@ -18,40 +18,69 @@ function formatarDataBR(dataISO) {
   return `${p[2]}/${p[1]}/${p[0]}`;
 }
 
+function escaparHtml(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function formatarBRL(v) {
+  return `R$ ${parseFloat(v || 0).toFixed(2).replace('.', ',')}`;
+}
+
+function temValor(item) {
+  return item.valor !== null && item.valor !== undefined && item.valor !== '';
+}
+
+function situacaoPagamento(item) {
+  if (item.status === 'Pago') return { txt: 'Pago', cls: 'status-pago' };
+  if (item.status === 'Cancelado') return { txt: 'Cancelada', cls: 'status-cancelado' };
+  return { txt: 'Em aberto', cls: 'status-aberto' };
+}
+
 function renderizarFinanceiro(filtroData = '') {
   const listContainer = document.getElementById('finance-list');
   const totalPagasElement = document.getElementById('total-pagas');
+  const totalAbertoElement = document.getElementById('total-aberto');
   if (!listContainer) return;
   listContainer.innerHTML = '';
 
   const filtrado = dadosFinanceiros.filter(item => {
     if (!filtroData) return true;
-    const dataPag = String(item.data_pagamento || item.data_consulta || '').substring(0, 7);
-    return dataPag === filtroData;
+    return String(item.data_consulta || '').substring(0, 7) === filtroData;
   });
 
-  if (totalPagasElement) totalPagasElement.textContent = filtrado.length;
+  const pagas = filtrado.filter(i => i.status === 'Pago');
+  const abertas = filtrado.filter(i => i.status === 'Pendente');
+  if (totalPagasElement) totalPagasElement.textContent = pagas.length;
+  if (totalAbertoElement) {
+    const soma = abertas.reduce((acc, i) => acc + parseFloat(i.valor || 0), 0);
+    const semValor = abertas.filter(i => !temValor(i)).length;
+    totalAbertoElement.textContent = formatarBRL(soma) + (semValor ? ` + ${semValor} a combinar` : '');
+  }
 
   if (filtrado.length === 0) {
     listContainer.innerHTML = `
       <div class="empty-finance">
         <span class="material-symbols-outlined">account_balance_wallet</span>
-        <p>Nenhum lançamento financeiro encontrado.</p>
+        <p>Nenhuma cobrança encontrada.</p>
       </div>`;
     return;
   }
 
   filtrado.forEach(item => {
+    const sit = situacaoPagamento(item);
+    const valor = temValor(item)
+      ? formatarBRL(item.valor)
+      : (item.status === 'Cancelado' ? '—' : '<span class="valor-combinar">A combinar com a Luana</span>');
     const row = document.createElement('div');
     row.className = 'finance-item';
     row.innerHTML = `
-      <span>${formatarDataBR(item.data_pagamento || item.data_consulta)}</span>
-      <span>${item.diagnostico || 'Consulta'}</span>
-      <span>R$ ${parseFloat(item.valor || 0).toFixed(2).replace('.', ',')}</span>
-      <span class="status-pago">${item.status_pagamento || 'Pago'}</span>
-      <div class="action-check">
-        <span class="material-symbols-outlined" style="font-size:20px;">check</span>
-      </div>`;
+      <span>${formatarDataBR(item.data_consulta)} ${String(item.horario || '').substring(0, 5)}</span>
+      <span>${escaparHtml(item.status_agendamento || '—')}</span>
+      <span>${valor}</span>
+      <span class="${sit.cls}">${sit.txt}</span>
+      <span>${item.status === 'Pago'
+        ? `${formatarDataBR(item.data_pagamento)}${item.forma_pagamento ? `<br><small>${escaparHtml(item.forma_pagamento)}</small>` : ''}`
+        : '—'}</span>`;
     listContainer.appendChild(row);
   });
 }
@@ -66,7 +95,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   gerenciarMenuMobile();
 
   try {
-    dadosFinanceiros = await obterFinanceiroPaciente() || [];
+    dadosFinanceiros = await obterFaturamentosPaciente() || [];
   } catch (err) {
     showNotification(err.message || 'Erro ao carregar financeiro.', 'error');
     dadosFinanceiros = [];

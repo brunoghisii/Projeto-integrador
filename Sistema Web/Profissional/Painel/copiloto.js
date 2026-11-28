@@ -417,12 +417,28 @@
   }
 
   function cartaoPaciente(p) {
+    const n = (v) => Number(v) || 0;
+    const plural = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
+    const ativas = n(p.sessoesAtivas);
     const detalhes = [
       p.idade !== null && p.idade !== undefined ? `${p.idade} anos` : null,
-      `${p.totalSessoes} ${p.totalSessoes === 1 ? 'sessão registrada' : 'sessões registradas'}`,
-      p.ultimaSessao ? `última em ${p.ultimaSessao}` : null,
+      p.sessoesTotal !== undefined
+        ? `${plural(ativas, 'sessão ativa', 'sessões ativas')}${p.proximaSessao ? ` (próxima em ${p.proximaSessao})` : ''}`
+        : null,
+      p.sessoesTotal !== undefined ? `${plural(n(p.sessoesTotal), 'sessão', 'sessões')} no total` : null,
+      n(p.totalSessoes) ? `${plural(n(p.totalSessoes), 'registrada', 'registradas')}${p.ultimaSessao ? `, última em ${p.ultimaSessao}` : ''}` : null,
+      n(p.documentos) ? plural(n(p.documentos), 'documento/laudo', 'documentos/laudos') : null,
     ].filter(Boolean).join(' · ');
-    return balao('sistema', el('p', null, `👤 Atendimento de ${p.nome}`), el('p', 'chat-dica', detalhes));
+    const partes = [el('p', null, `👤 Atendimento de ${p.nome}`), el('p', 'chat-dica', detalhes)];
+    // Laudo com identificação diferente do cadastro: alerta antes de qualquer orientação.
+    for (const l of (p.laudosDivergentes || [])) {
+      const campos = (l.divergencias || []).join(', ') || 'identificação';
+      const aviso = el('p', 'chat-alerta-identidade',
+        `⚠️ O laudo "${l.nomeArquivo}" traz ${campos} diferente do cadastro. As informações desse laudo devem ser reavaliadas com o paciente antes de serem usadas.`);
+      aviso.style.cssText = 'background:#FEF2F2;border-left:4px solid #DC2626;color:#991B1B;padding:8px 10px;border-radius:8px;margin-top:6px;font-size:0.82rem;';
+      partes.push(aviso);
+    }
+    return balao('sistema', ...partes);
   }
 
   // ─── Paciente cadastrado ───

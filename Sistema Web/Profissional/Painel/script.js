@@ -51,8 +51,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   const agendaRows = document.getElementById('agenda-rows');
 
   try {
-    const hoje = new Date().toISOString().split('T')[0];
-    const agendamentos = await listarAgendamentos({ data: hoje, status: 'Agendado' });
+    // Data local (toISOString usa UTC e vira o dia às 21h no Brasil).
+    const d = new Date();
+    const hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    // Agenda do dia = consultas confirmadas ('Agendado' é solicitação ainda não aceita).
+    const agendamentos = await listarAgendamentos({ data: hoje, status: 'Confirmado' });
 
     if (!agendamentos || agendamentos.length === 0) {
       if (agendaTable) agendaTable.style.display = 'none';
@@ -64,11 +67,13 @@ window.addEventListener('DOMContentLoaded', async () => {
         agendaRows.innerHTML = '';
         agendamentos.forEach(item => {
           const tr = document.createElement('tr');
+          tr.dataset.alertaId = item.id_agendamento; // destaque de atraso (assets/alertas-horario.js)
           tr.innerHTML = `
             <td><strong>${item.horario ? item.horario.substring(0,5) : '--'}</strong></td>
             <td><span class="servico-badge">Consulta</span></td>
-            <td>${item.nome_paciente || '--'}</td>
+            <td data-alerta-tag></td>
           `;
+          tr.querySelector('[data-alerta-tag]').textContent = item.nome_paciente || '--';
           agendaRows.appendChild(tr);
         });
       }

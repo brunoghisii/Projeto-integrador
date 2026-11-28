@@ -694,3 +694,13 @@ body {
         padding: 12px;
     }
 }
+/* ── Perfil: foto só editável em "Editar Perfil" ── */
+.upload-badge[hidden] { display: none !important; }
+.btn-remover-foto {
+    margin-top: 6px; background: none; border: none; padding: 0;
+    color: #046C4E; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    text-decoration: underline; font-family: inherit;
+}
+.btn-remover-foto[hidden] { display: none; }
+.senha-dica { font-size: 0.75rem; color: #6B7280; margin-bottom: 10px; }
+#profile-img { object-fit: cover; background: #DFE5E7; }

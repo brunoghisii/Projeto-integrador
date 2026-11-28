@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
     <script src="../assets/api.js"></script>
+    <script src="../assets/alertas-horario.js"></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -87,26 +88,104 @@
 
             <div class="support-info-box">
                 <span class="material-symbols-outlined info-icon">info</span>
-                <p>Caso precise reagendar ou cancelar o agendamento entre em contato com a clínica para alterar.</p>
+                <p>Clique em uma consulta para ver o andamento e conversar com a profissional. Para reagendar ou cancelar uma consulta confirmada, fale com a clínica.</p>
             </div>
 
-            <div class="filtro-bar">
-                <div class="filtro-group">
-                    <span class="material-symbols-outlined filtro-icon">calendar_month</span>
-                    <input type="month" id="filtro-mes-ano" class="filtro-input" title="Filtrar por mês e ano">
+            <!-- Filtros -->
+            <div class="filter-bar">
+                <div class="filtro-bar">
+                    <div class="filtro-group">
+                        <span class="material-symbols-outlined filtro-icon">calendar_month</span>
+                        <input type="month" id="filtro-mes-ano" class="filtro-input" title="Filtrar por mês e ano">
+                    </div>
+                    <button class="btn-limpar-filtro" id="btn-limpar-filtro" style="display:none;">
+                        <span class="material-symbols-outlined" style="font-size:16px;">close</span>
+                        Limpar
+                    </button>
+                    <span class="filtro-resultado" id="filtro-resultado"></span>
                 </div>
-                <button class="btn-limpar-filtro" id="btn-limpar-filtro" style="display:none;">
-                    <span class="material-symbols-outlined" style="font-size:16px;">close</span>
-                    Limpar
-                </button>
-                <span class="filtro-resultado" id="filtro-resultado"></span>
+                <div class="status-pills">
+                    <button type="button" class="pill pill-ativo" data-filtro="todas">Todas</button>
+                    <button type="button" class="pill" data-filtro="acao">Precisam de você</button>
+                    <button type="button" class="pill" data-filtro="abertas">Em andamento</button>
+                    <button type="button" class="pill" data-filtro="finalizadas">Finalizadas</button>
+                </div>
             </div>
 
-            <div class="consultas-grid" id="appointments-container"></div>
+            <!-- Dois painéis: lista à esquerda, atendimento à direita (igual ao da profissional) -->
+            <div class="painel-layout">
+                <div class="painel-lista" id="painel-lista">
+                    <div id="lista-items"></div>
+                </div>
+
+                <div class="painel-detalhe" id="painel-detalhe">
+                    <div class="detalhe-vazio" id="detalhe-vazio">
+                        <span class="material-symbols-outlined" style="font-size:3rem;opacity:0.2;">touch_app</span>
+                        <p>Selecione uma consulta ao lado para ver o atendimento</p>
+                    </div>
+
+                    <div id="detalhe-conteudo" hidden>
+                        <div class="detalhe-header">
+                            <div class="detalhe-header-top">
+                                <div>
+                                    <span class="detalhe-codigo" id="d-tipo"></span>
+                                    <span class="detalhe-status-badge" id="d-status-badge"></span>
+                                </div>
+                                <button type="button" class="btn-fechar-detalhe" id="btn-fechar-detalhe" title="Fechar">
+                                    <span class="material-symbols-outlined">close</span>
+                                </button>
+                            </div>
+                            <div class="detalhe-info" data-alerta-tag>
+                                <strong id="d-data-hora"></strong>
+                                <span id="d-obs"></span>
+                            </div>
+                        </div>
+
+                        <!-- Ação pendente: ajuste pedido ou solicitação negada -->
+                        <div class="detalhe-acao" id="d-acao" hidden></div>
+
+                        <!-- Orientações da sessão (consulta finalizada) -->
+                        <details class="detalhe-sessao" id="d-sessao" hidden>
+                            <summary><span class="material-symbols-outlined">clinical_notes</span> Orientações e prescrição da sessão</summary>
+                            <div id="d-sessao-corpo"></div>
+                        </details>
+
+                        <div class="tramites-section">
+                            <div class="tramites-titulo">
+                                <span class="material-symbols-outlined" style="font-size:16px;">forum</span>
+                                Atendimento
+                                <span class="tramites-count" id="tramites-count">0</span>
+                            </div>
+                            <div id="tramites-lista"></div>
+                        </div>
+
+                        <div class="add-tramite-section" id="resposta-section">
+                            <div class="add-tramite-titulo">
+                                <span class="material-symbols-outlined" style="font-size:15px;">chat</span>
+                                <span id="resposta-titulo">Responder ou tirar uma dúvida</span>
+                            </div>
+                            <form class="add-tramite-form" id="form-resposta" novalidate>
+                                <textarea id="resposta-texto" class="tramite-textarea" maxlength="2000" placeholder="Escreva sua mensagem para a profissional…"></textarea>
+                                <div class="resposta-rodape">
+                                    <span class="resposta-contador" id="resposta-contador">0/2000</span>
+                                    <button type="submit" class="btn-add-tramite" id="btn-enviar-resposta">
+                                        <span class="material-symbols-outlined" style="font-size:16px;">send</span>
+                                        Enviar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        <p class="resposta-fechada" id="resposta-fechada" hidden></p>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 
     <div class="menu-overlay-backdrop" id="menu-backdrop"></div>
+
+    <!-- Overlay do painel de detalhe no celular -->
+    <div class="detalhe-overlay" id="detalhe-overlay"></div>
 
     <!-- MODAL AJUSTE PENDENTE -->
     <div class="modal-pendente-overlay" id="modal-pendente" style="display:none;">

@@ -491,3 +491,81 @@ body {
     color: #6B7280;
     margin-bottom: 18px;
 }
+
+/* Computador: a barra lateral fica do tamanho da tela e não estica com o conteúdo
+   (senão a logo e o menu se afastam quando a página fica longa). */
+@media (min-width: 951px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        align-self: flex-start;
+    }
+}
+
+/* ── Cabeçalho do perfil (foto + Editar Perfil) ── */
+.perfil-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 25px;
+}
+.perfil-foto-wrap { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
+.perfil-foto {
+    width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
+    background: #DFE5E7; border: 3px solid #D1FAE5;
+}
+.perfil-foto-badge {
+    position: absolute; right: 0; bottom: 0;
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #046C4E; color: #fff; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.2);
+}
+.perfil-foto-badge[hidden] { display: none; }
+.perfil-foto-badge .material-symbols-outlined { font-size: 17px; }
+.perfil-identidade { flex: 1; min-width: 180px; }
+.perfil-identidade h2 { color: #065F46; font-size: 1.3rem; }
+.perfil-identidade p { color: #6B7280; font-size: 0.85rem; }
+.perfil-link {
+    background: none; border: none; padding: 0; margin-top: 4px;
+    color: #046C4E; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-decoration: underline; font-family: inherit;
+}
+.perfil-link[hidden] { display: none; }
+.perfil-acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.perfil-acoes [hidden] { display: none; }
+.btn-editar-perfil, .btn-cancelar-perfil {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 11px 18px; border-radius: 12px; font-weight: 600; font-size: 0.88rem; cursor: pointer; font-family: inherit;
+}
+.btn-editar-perfil { background: #046C4E; color: #fff; border: none; }
+.btn-editar-perfil:hover { background: #03543d; }
+.btn-editar-perfil .material-symbols-outlined { font-size: 18px; }
+.btn-cancelar-perfil { background: #fff; color: #374151; border: 1px solid #D1D5DB; }
+.btn-salvar-perfil { width: auto; margin-top: 0; }
+.btn-salvar-perfil:disabled { opacity: .6; cursor: wait; }
+
+/* Fora do modo de edição os campos ficam só para leitura */
+#form-perfil-prof input:disabled {
+    background: #F9FAFB; color: #374151; border-color: #E5E7EB; cursor: default; opacity: 1;
+}
+.secao-senha[hidden] { display: none; }
+.senha-dica { font-size: 0.75rem; color: #6B7280; margin: 4px 0 10px; }
+.perfil-opcional { font-weight: 400; color: #9CA3AF; font-size: 0.72rem; }
+
+/* Modal de confirmação de senha */
+.perfil-modal {
+    position: fixed; inset: 0; z-index: 3000; background: rgba(17,24,39,.5);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.perfil-modal[hidden] { display: none; }
+.perfil-modal-card {
+    background: #fff; border-radius: 20px; padding: 26px; width: min(420px, 100%);
+    box-shadow: 0 20px 50px rgba(0,0,0,.2); text-align: center;
+}
+.perfil-modal-icone { font-size: 2.4rem; color: #046C4E; }
+.perfil-modal-card h2 { color: #065F46; margin: 6px 0; font-size: 1.2rem; }
+.perfil-modal-card p { color: #4B5563; font-size: .85rem; margin-bottom: 14px; }
+.perfil-modal-botoes { display: flex; gap: 10px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+.perfil-modal-botoes button:disabled { opacity: .6; cursor: wait; }

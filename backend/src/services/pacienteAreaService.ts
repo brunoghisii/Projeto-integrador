@@ -2,37 +2,65 @@ import bcrypt from 'bcryptjs';
 import pool from '../config/database.js';
 import { inserirTramite } from './tramiteService.js';
 
-export async function getMe(pacienteId: number) {
+import { ErroPerfil, mascararCpf, perfilProtegido, politicaSenha, validarCamposPerfil } from '../utils/perfilValidacao.js';
+import { emitirTokenEdicao } from '../utils/perfilEdicao.js';
+
+const CAMPOS_PERFIL_PACIENTE = ['nome', 'telefone', 'cep', 'logradouro', 'numero', 'bairro', 'complemento', 'cidade', 'estado', 'foto_base64'] as const;
+
+async function lerPerfil(pacienteId: number): Promise<Record<string, unknown>> {
   const result = await pool.query(
     `SELECT id_paciente, nome, cpf, nascimento, email, telefone, cep, logradouro, numero, bairro, complemento, cidade, estado, foto_base64
      FROM paciente WHERE id_paciente = $1`,
     [pacienteId]
   );
-  const row = result.rows[0];
-  if (!row) throw new Error('Paciente nao encontrado');
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row) throw new ErroPerfil('Paciente não encontrado');
   return row;
 }
 
+// Sem senha: só nome e foto; e-mail/telefone mascarados; endereço, nascimento e CPF ocultos.
+export async function getMe(pacienteId: number) {
+  return perfilProtegido(await lerPerfil(pacienteId));
+}
+
+/**
+ * "Editar Perfil": confere a senha de acesso e devolve os dados completos (exceto o CPF,
+ * que continua mascarado) e uma autorização de edição válida por 10 minutos.
+ */
+export async function desbloquearPerfil(pacienteId: number, senha: unknown) {
+  await conferirSenha(pacienteId, senha).catch((e: unknown) => {
+    throw e instanceof ErroPerfil && /incorreta/.test(e.message) ? new ErroPerfil('Senha incorreta') : e;
+  });
+  const { cpf, ...dados } = await lerPerfil(pacienteId);
+  return { ...dados, cpf_mascarado: mascararCpf(cpf as string), token_edicao: emitirTokenEdicao('paciente', pacienteId) };
+}
+
+async function conferirSenha(pacienteId: number, senha: unknown): Promise<void> {
+  if (typeof senha !== 'string' || !senha) throw new ErroPerfil('Informe sua senha');
+  const r = await pool.query('SELECT senha FROM paciente WHERE id_paciente = $1', [pacienteId]);
+  const row = r.rows[0] as { senha: string } | undefined;
+  if (!row || !(await bcrypt.compare(senha, row.senha))) throw new ErroPerfil('Senha atual incorreta');
+}
+
 export async function updateMe(pacienteId: number, data: Record<string, unknown>) {
+  const campos = validarCamposPerfil(data ?? {}, CAMPOS_PERFIL_PACIENTE);
   const fields: string[] = [];
   const values: unknown[] = [];
   let idx = 1;
-
-  const allowed = ['nome', 'telefone', 'cep', 'logradouro', 'numero', 'bairro', 'complemento', 'cidade', 'estado', 'foto_base64'];
-  for (const key of allowed) {
-    if (key in data) {
-      fields.push(`${key} = $${idx++}`);
-      values.push(data[key]);
-    }
+  for (const [k, v] of Object.entries(campos)) {
+    fields.push(`${k} = $${idx++}`); // k vem da lista fixa acima, nunca do navegador
+    values.push(v);
   }
 
-  if (data.novaSenha && typeof data.novaSenha === 'string') {
-    const hash = await bcrypt.hash(data.novaSenha, 12);
+  // Troca de senha: exige a senha atual e segue a política.
+  if (data && data['novaSenha']) {
+    const nova = politicaSenha(data['novaSenha']);
+    await conferirSenha(pacienteId, data['senhaAtual']);
     fields.push(`senha = $${idx++}`);
-    values.push(hash);
+    values.push(await bcrypt.hash(nova, 12));
   }
 
-  if (fields.length === 0) throw new Error('Nenhum campo para atualizar');
+  if (fields.length === 0) throw new ErroPerfil('Nenhum campo para atualizar');
 
   values.push(pacienteId);
   const result = await pool.query(
@@ -40,6 +68,11 @@ export async function updateMe(pacienteId: number, data: Record<string, unknown>
     values
   );
   return result.rows[0];
+}
+
+/** Excluir a conta exige confirmar a senha. */
+export async function confirmarSenhaParaExcluir(pacienteId: number, senha: unknown) {
+  await conferirSenha(pacienteId, senha);
 }
 
 export async function deleteMe(pacienteId: number) {
@@ -112,7 +145,8 @@ export async function getDisponibilidade() {
 
 export async function getAgendamentos(pacienteId: number) {
   const result = await pool.query(
-    `SELECT id_agendamento, data_consulta, horario, status, observacoes, motivo_pendencia
+    `SELECT id_agendamento, data_consulta, horario, status, observacoes, motivo_pendencia,
+            negado, motivo_negativa, negado_em
      FROM agendamento
      WHERE id_paciente = $1
      ORDER BY data_consulta DESC, horario ASC`,
@@ -121,16 +155,100 @@ export async function getAgendamentos(pacienteId: number) {
   return result.rows;
 }
 
+export const OBS_REENVIO_MAX = 2000;
+
+/**
+ * O paciente ajusta e reenvia uma solicitação que estava "Pendente" (pedido de ajuste)
+ * ou que foi NEGADA pela profissional. A negada só volta se o horário ainda estiver no
+ * futuro, sem bloqueio e com vaga (o horário foi liberado quando ela negou).
+ */
 export async function reenviarSolicitacao(agendamentoId: number, pacienteId: number, observacoes?: string) {
-  const result = await pool.query(
-    `UPDATE agendamento
-     SET status = 'Agendado', motivo_pendencia = NULL, observacoes = COALESCE($3, observacoes)
-     WHERE id_agendamento = $1 AND id_paciente = $2 AND status = 'Pendente'
-     RETURNING id_agendamento`,
-    [agendamentoId, pacienteId, observacoes ?? null]
+  const obs = typeof observacoes === 'string' ? observacoes.trim() : '';
+  if (obs.length > OBS_REENVIO_MAX) throw new Error(`A mensagem pode ter até ${OBS_REENVIO_MAX} caracteres`);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const a = await client.query(
+      `SELECT id_agendamento, id_profissional, status, negado, data_consulta, to_char(horario, 'HH24:MI') AS hora,
+              (data_consulta + horario) > LOCALTIMESTAMP AS futuro
+         FROM agendamento
+        WHERE id_agendamento = $1 AND id_paciente = $2
+        FOR UPDATE`,
+      [agendamentoId, pacienteId],
+    );
+    const ag = a.rows[0] as { id_profissional: number; status: string; negado: boolean; data_consulta: Date; hora: string; futuro: boolean } | undefined;
+    const negada = ag?.status === 'Cancelado' && ag.negado;
+    if (!ag || (ag.status !== 'Pendente' && !negada)) throw new Error('Solicitação não encontrada ou não pode ser reenviada');
+
+    if (negada) {
+      if (!obs) throw new Error('Explique o ajuste para a profissional antes de reenviar');
+      if (!ag.futuro) throw new Error('O horário desta solicitação já passou. Faça uma nova solicitação escolhendo outro horário.');
+      // Mesma trava da agenda: evita dois pacientes pegarem a última vaga ao mesmo tempo.
+      await client.query('SELECT pg_advisory_xact_lock(7301, $1)', [ag.id_profissional]);
+      const bloq = await client.query(
+        `SELECT 1 FROM agenda_bloqueio
+          WHERE id_profissional = $1 AND data = $2
+            AND (horario IS NULL OR to_char(horario, 'HH24:MI') = $3) LIMIT 1`,
+        [ag.id_profissional, ag.data_consulta, ag.hora],
+      );
+      if (bloq.rowCount) throw new Error('Esse horário não está mais disponível. Faça uma nova solicitação escolhendo outro horário.');
+      const vaga = await client.query(
+        `SELECT COALESCE((SELECT vagas FROM disponibilidade_agenda
+                           WHERE id_profissional = $1 AND data_disponivel = $2 AND to_char(horario, 'HH24:MI') = $3
+                           LIMIT 1), 1) AS vagas,
+                (SELECT COUNT(*) FROM agendamento
+                  WHERE id_profissional = $1 AND data_consulta = $2 AND to_char(horario, 'HH24:MI') = $3
+                    AND status <> 'Cancelado' AND id_agendamento <> $4)::int AS ocupados`,
+        [ag.id_profissional, ag.data_consulta, ag.hora, agendamentoId],
+      );
+      const v = vaga.rows[0] as { vagas: number; ocupados: number };
+      if (v.ocupados >= Number(v.vagas)) throw new Error('Esse horário já foi ocupado. Faça uma nova solicitação escolhendo outro horário.');
+    }
+
+    const r = await client.query(
+      `UPDATE agendamento
+          SET status = 'Agendado', motivo_pendencia = NULL, negado = FALSE,
+              -- mantém o "[Atendimento: X]" do pedido original (é o tipo que a profissional vê)
+              observacoes = CASE
+                WHEN NULLIF($3, '') IS NULL THEN observacoes
+                WHEN observacoes ~ '^\[Atendimento:[^]]*\]'
+                  THEN substring(observacoes from '^\[Atendimento:[^]]*\]') || ' ' || $3
+                ELSE $3 END
+        WHERE id_agendamento = $1 AND id_paciente = $2
+        RETURNING id_agendamento`,
+      [agendamentoId, pacienteId, obs],
+    );
+    await client.query('COMMIT');
+
+    if (negada) {
+      try {
+        const nome = await pool.query('SELECT nome FROM paciente WHERE id_paciente = $1', [pacienteId]);
+        await inserirTramite(agendamentoId, 'resposta_paciente', `Ajustei e reenviei a solicitação: ${obs}`,
+          String((nome.rows[0] as { nome?: string } | undefined)?.nome || 'Paciente').slice(0, 150));
+      } catch { /* não bloqueia o reenvio */ }
+    }
+    return r.rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** O paciente desiste da solicitação negada: ela passa a ser uma solicitação cancelada comum. */
+export async function encerrarNegada(agendamentoId: number, pacienteId: number) {
+  const r = await pool.query(
+    `UPDATE agendamento SET negado = FALSE
+      WHERE id_agendamento = $1 AND id_paciente = $2 AND status = 'Cancelado' AND negado
+      RETURNING id_agendamento`,
+    [agendamentoId, pacienteId],
   );
-  if ((result.rowCount ?? 0) === 0) throw new Error('Agendamento não encontrado ou não está pendente');
-  return result.rows[0];
+  if (!r.rowCount) throw new Error('Solicitação não encontrada');
+  try {
+    await inserirTramite(agendamentoId, 'sistema', 'O paciente cancelou a solicitação depois da negativa.');
+  } catch { /* não bloqueia */ }
 }
 
 export async function createAgendamento(
@@ -196,9 +314,10 @@ export async function createAgendamento(
   const row = result.rows[0] as { id_agendamento: number; data_consulta: string; horario: string } | undefined;
   if (!row) throw new Error('Erro ao criar agendamento');
 
-  const dp = String(row.data_consulta).substring(0, 10).split('-');
+  // A coluna DATE volta como objeto Date; a data informada (AAAA-MM-DD) é a fonte certa.
+  const dp = String(data.data_consulta).substring(0, 10).split('-');
   const dataFmt = `${dp[2]}/${dp[1]}/${dp[0]}`;
-  const hora = String(row.horario).substring(0, 5);
+  const hora = horarioLimpo;
   try {
     await inserirTramite(row.id_agendamento, 'sistema', `Solicitação de agendamento realizada pelo paciente para ${dataFmt} às ${hora}`);
   } catch { /* silencioso */ }

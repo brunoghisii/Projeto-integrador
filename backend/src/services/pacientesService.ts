@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import pool from '../config/database.js';
 import { isValidEmail } from '../utils/validators.js';
+import { mascararCpf } from '../utils/perfilValidacao.js';
 
 interface PacienteData {
   nome: string;
@@ -30,14 +31,27 @@ export async function findAll(_profissionalId: number) {
 export async function findById(id: number, _profissionalId: number) {
   const result = await pool.query(
     `SELECT id_paciente, nome, cpf, email, telefone,
-            nascimento, cep, logradouro, numero, bairro, complemento, cidade, estado, observacoes
+            nascimento, cep, logradouro, numero, bairro, complemento, cidade, estado, observacoes, foto_base64
      FROM paciente
      WHERE id_paciente = $1`,
     [id]
   );
-  const row = result.rows[0];
+  const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row) throw new Error('Paciente nao encontrado');
-  return row;
+  // CPF completo só com a senha da profissional (POST /pacientes/:id/cpf).
+  const { cpf, ...resto } = row;
+  return { ...resto, cpf_mascarado: mascararCpf(cpf as string) };
+}
+
+/** Confere a senha da profissional logada e devolve o CPF do paciente. */
+export async function revelarCpfComSenha(idPaciente: number, profissionalId: number, senha: string): Promise<string> {
+  const prof = await pool.query('SELECT senha FROM profissional WHERE id_profissional = $1', [profissionalId]);
+  const row = prof.rows[0] as { senha: string } | undefined;
+  if (!row || !(await bcrypt.compare(senha, row.senha))) throw new Error('Senha incorreta');
+  const p = await pool.query('SELECT cpf FROM paciente WHERE id_paciente = $1', [idPaciente]);
+  const cpf = (p.rows[0] as { cpf: string } | undefined)?.cpf;
+  if (!cpf) throw new Error('Paciente nao encontrado');
+  return cpf;
 }
 
 export async function create(data: PacienteData) {

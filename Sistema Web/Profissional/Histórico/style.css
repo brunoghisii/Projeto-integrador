@@ -184,7 +184,9 @@ html, body { height: 100vh; overflow: hidden; background: #ECFDF5; }
   font-size: .875rem;
 }
 
-#detalhe-conteudo { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+/* Se a tela for baixa, o painel inteiro rola, para o formulário e o botão
+   "Registrar Trâmite" nunca ficarem cortados embaixo. */
+#detalhe-conteudo { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 
 .detalhe-header {
   padding: 20px 24px 16px; border-bottom: 1px solid #F3F4F6; flex-shrink: 0;
@@ -222,7 +224,7 @@ html, body { height: 100vh; overflow: hidden; background: #ECFDF5; }
 
 /* ── Seção de trâmites ─────────────────────────────────────────── */
 .tramites-section {
-  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 24px; display: flex; flex-direction: column; gap: 0;
+  flex: 1; min-height: 180px; overflow-y: auto; overflow-x: hidden; padding: 16px 24px; display: flex; flex-direction: column; gap: 0;
 }
 .tramites-titulo {
   display: flex; align-items: center; gap: 6px;
@@ -270,6 +272,26 @@ html, body { height: 100vh; overflow: hidden; background: #ECFDF5; }
 .tramite-informacao .tramite-tipo-badge { background: #DBEAFE; color: #1D4ED8; }
 .tramite-documento  .tramite-tipo-badge { background: #FEF3C7; color: #B45309; }
 .tramite-solucao    .tramite-tipo-badge { background: #D1FAE5; color: #047857; }
+
+.tramite-analise   .tramite-body { background: #EFF6FF; border-color: #BFDBFE; }
+.tramite-info      .tramite-body { background: #FFFBEB; border-color: #FDE68A; }
+.tramite-concluido .tramite-body { background: #ECFDF5; border-color: #A7F3D0; }
+.tramite-interna   .tramite-body { background: #F5F3FF; border-color: #DDD6FE; }
+.tramite-analise   .tramite-tipo-badge { background: #DBEAFE; color: #1D4ED8; }
+.tramite-info      .tramite-tipo-badge { background: #FEF3C7; color: #B45309; }
+.tramite-concluido .tramite-tipo-badge { background: #D1FAE5; color: #047857; }
+.tramite-interna   .tramite-tipo-badge { background: #EDE9FE; color: #6D28D9; }
+.tramite-paciente  .tramite-body { background: #FFF7ED; border-color: #FED7AA; }
+.tramite-paciente  .tramite-tipo-badge { background: #FFEDD5; color: #C2410C; }
+
+.tramite-visib { display: inline-flex; align-items: center; gap: 3px; font-size: .64rem; font-weight: 600; }
+.tramite-visib .material-symbols-outlined { font-size: 13px; }
+.tramite-visib.visivel { color: #047857; }
+.tramite-visib.oculto  { color: #6D28D9; }
+
+.tramite-aviso { font-size: .72rem; margin: -2px 0 0; }
+.tramite-aviso.visivel { color: #047857; }
+.tramite-aviso.oculto  { color: #6D28D9; }
 
 .tramite-meta { font-size: .68rem; color: #9CA3AF; white-space: nowrap; }
 .tramite-descricao { font-size: .82rem; color: #374151; line-height: 1.5; word-break: break-word; overflow-wrap: anywhere; }
@@ -372,3 +394,317 @@ html, body { height: 100vh; overflow: hidden; background: #ECFDF5; }
   .detalhe-header { padding: 16px 16px 12px; }
   .add-tramite-section { padding: 12px 16px 16px; }
 }
+
+/* ── COPILOTO DO ATENDIMENTO ── */
+.copiloto-atd {
+    margin: 14px 0;
+    border: 1px solid #A7F3D0;
+    background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%);
+    border-radius: 14px;
+    padding: 12px 14px;
+}
+
+.copiloto-atd-topo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.copiloto-atd-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: #065F46;
+    cursor: pointer;
+}
+
+.copiloto-atd-toggle .material-symbols-outlined { font-size: 18px; }
+.copiloto-atd-seta { transition: transform 0.2s; }
+.copiloto-atd-toggle[aria-expanded="false"] .copiloto-atd-seta { transform: rotate(-90deg); }
+
+.copiloto-atd-quando {
+    flex: 1;
+    font-size: 0.72rem;
+    color: #6B7280;
+}
+
+.copiloto-atd-quando.desatualizada { color: #B45309; font-weight: 600; }
+
+.copiloto-atd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid #A7F3D0;
+    color: #046C4E;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.copiloto-atd-btn .material-symbols-outlined { font-size: 15px; }
+.copiloto-atd-btn:disabled { opacity: 0.6; cursor: wait; }
+
+.copiloto-atd-corpo {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: #374151;
+    line-height: 1.5;
+}
+
+.copiloto-atd-resumo {
+    font-size: 0.74rem;
+    color: #6B7280;
+    margin-bottom: 8px;
+}
+
+.copiloto-atd-carregando { color: #6B7280; font-style: italic; }
+.copiloto-atd-erro { color: #B91C1C; background: #FEF2F2; border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+.copiloto-atd-ok { color: #047857; }
+.copiloto-atd-aviso { font-size: 0.72rem; color: #6B7280; margin-top: 8px; }
+
+.copiloto-atd-titulo {
+    font-size: 0.8rem;
+    color: #065F46;
+    margin: 10px 0 4px;
+}
+
+.copiloto-atd-titulo.atencao { color: #B91C1C; }
+
+.copiloto-atd-lista {
+    margin: 0 0 4px 18px;
+    padding: 0;
+}
+
+.copiloto-atd-lista li { margin: 3px 0; }
+
+.copiloto-atd-pendencias .copiloto-atd-lista { list-style: none; margin-left: 0; }
+
+.pend-nivel {
+    display: inline-block;
+    font-size: 0.66rem;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 8px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+.pend-alta .pend-nivel { background: #FEE2E2; color: #B91C1C; }
+.pend-media .pend-nivel { background: #FEF3C7; color: #92400E; }
+.pend-info .pend-nivel { background: #E0F2FE; color: #075985; }
+
+.copiloto-atd-alertas {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.copiloto-atd-alerta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-left: 4px solid #F59E0B;
+    background: #FFFBEB;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+
+.copiloto-atd-alerta.sev-critica,
+.copiloto-atd-alerta.sev-crítica { border-left-color: #DC2626; background: #FEF2F2; }
+
+.copiloto-atd-ia {
+    margin-top: 8px;
+    border-top: 1px dashed #A7F3D0;
+    padding-top: 6px;
+}
+
+.copiloto-atd-ia p { margin: 4px 0; }
+
+/* ── DOCUMENTOS DO ATENDIMENTO ── */
+.docs-atd { margin: 4px 0 14px; }
+
+.docs-atd-vazio {
+    font-size: 0.8rem;
+    color: #9CA3AF;
+    padding: 6px 2px;
+}
+
+.doc-atd-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #E5E7EB;
+    background: #fff;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 6px;
+}
+
+.doc-atd-icone { color: #046C4E; font-size: 22px; }
+
+.doc-atd-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.doc-atd-info strong {
+    font-size: 0.82rem;
+    color: #111827;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.doc-atd-info small { font-size: 0.7rem; color: #6B7280; }
+
+.doc-atd-abrir {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #046C4E;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.doc-atd-abrir .material-symbols-outlined { font-size: 16px; }
+.doc-atd-abrir:disabled { opacity: 0.6; cursor: wait; }
+
+.docs-atd-outros { margin-top: 8px; font-size: 0.8rem; color: #374151; }
+.docs-atd-outros summary { cursor: pointer; color: #046C4E; font-weight: 600; }
+
+/* ── VISUALIZADOR DE DOCUMENTO ── */
+.doc-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    background: rgba(17, 24, 39, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.doc-viewer[hidden] { display: none; }
+
+.doc-viewer-caixa {
+    background: #fff;
+    width: min(1000px, 100%);
+    height: min(92vh, 100%);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.doc-viewer-topo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #E5E7EB;
+}
+
+.doc-viewer-topo strong {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9rem;
+    color: #111827;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.doc-viewer-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid #D1D5DB;
+    color: #374151;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.doc-viewer-btn .material-symbols-outlined { font-size: 16px; }
+.doc-viewer-btn:hover { border-color: #046C4E; color: #046C4E; }
+
+.doc-viewer-fechar {
+    background: none;
+    border: none;
+    color: #6B7280;
+    cursor: pointer;
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 8px;
+}
+
+.doc-viewer-fechar:hover { background: #F3F4F6; color: #111827; }
+
+.doc-viewer-corpo {
+    flex: 1;
+    min-height: 0;
+    background: #F3F4F6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+}
+
+.doc-viewer-pdf { width: 100%; flex: 1; border: none; background: #fff; }
+.doc-viewer-dica { font-size: 0.72rem; color: #6B7280; padding: 6px; }
+.doc-viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+.doc-viewer-texto {
+    align-self: stretch;
+    margin: 0;
+    padding: 20px;
+    background: #fff;
+    white-space: pre-wrap;
+    font-size: 0.85rem;
+    flex: 1;
+}
+
+.doc-viewer-sem-previa {
+    text-align: center;
+    color: #6B7280;
+    padding: 30px;
+}
+
+.doc-viewer-sem-previa .material-symbols-outlined { font-size: 3rem; opacity: 0.4; }
+
+@media (max-width: 600px) {
+    .doc-viewer { padding: 0; }
+    .doc-viewer-caixa { height: 100%; border-radius: 0; }
+    .doc-viewer-btn { padding: 6px 8px; }
+}
+
+.doc-atd-divergente { border-color: #FECACA; background: #FEF2F2; }
+.doc-atd-aviso { font-size: 0.72rem; color: #B91C1C; font-weight: 600; margin-top: 2px; }
+
+.tramite-negado .tramite-tipo-badge { background: #FEE2E2; color: #B91C1C; }
+.tramite-negado .tramite-num { background: #FEE2E2; color: #B91C1C; }

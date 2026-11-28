@@ -1,6 +1,13 @@
 import pool from '../../config/database.js';
 import { anonimizar, configIA, ErroIA, gerarResposta } from '../ia/geminiClient.js';
 import { analisarConsulta } from '../raciocinio/raciocinioEngine.js';
+import {
+  compararIdentidade,
+  CONDUTA_IDENTIDADE,
+  separarIdentificacao,
+  textoAlertaIdentidade,
+  type IdentidadeLaudo,
+} from './identidadeLaudo.js';
 
 // Leitura de laudos pela IA: extrai os ACHADOS CLÍNICOS de cada documento enviado na ficha
 // (PDF, imagem ou texto) e guarda o resultado. Cada laudo é lido uma única vez.
@@ -17,7 +24,11 @@ Extraia SOMENTE informações clínicas úteis para a fisioterapia, em portuguê
 - Medicamentos citados
 NÃO transcreva nome do paciente, CPF, RG, endereço, telefone, nome ou CRM de médicos.
 Se o documento não tiver conteúdo clínico legível, responda apenas: "Sem conteúdo clínico legível."
-No máximo 200 palavras.`;
+No máximo 200 palavras.
+
+Depois do resumo, na ÚLTIMA linha e sozinha, escreva a identificação do paciente que aparece no documento, exatamente neste formato (use null quando não houver):
+IDENTIFICACAO: {"nome": "...", "nascimento": "DD/MM/AAAA", "cpf": "..."}
+Essa linha é usada só para conferir se o laudo é do paciente cadastrado; não repita esses dados no resumo.`;
 
 export interface LaudoResumo {
   idDocumento: number;
@@ -25,9 +36,11 @@ export interface LaudoResumo {
   dataUpload: string;
   resumo?: string;
   erro?: string;
+  /** Campos de identificação do laudo que não batem com o cadastro (ex.: ['nome']). */
+  identidadeDivergente?: string[];
 }
 
-async function extrairUm(idDocumento: number, mime: string, base64: string): Promise<{ resumo?: string; erro?: string; modelo?: string }> {
+async function extrairUm(idDocumento: number, mime: string, base64: string): Promise<{ resumo?: string; erro?: string; modelo?: string; identidade?: IdentidadeLaudo | null }> {
   if (!TIPOS_SUPORTADOS.includes(mime)) return { erro: `Formato não suportado para leitura (${mime}).` };
   if (!base64) return { erro: 'Arquivo vazio.' };
   try {
@@ -35,7 +48,8 @@ async function extrairUm(idDocumento: number, mime: string, base64: string): Pro
       ? { text: Buffer.from(base64, 'base64').toString('utf8').slice(0, 20000) }
       : { inlineData: { mimeType: mime, data: base64 } };
     const r = await gerarResposta(INSTRUCAO_EXTRACAO, [{ role: 'user', parts: [parte, { text: 'Extraia os achados clínicos deste laudo.' }] }]);
-    return { resumo: r.texto, modelo: r.modelo };
+    const { resumo, identidade } = separarIdentificacao(r.texto);
+    return { resumo, modelo: r.modelo, identidade };
   } catch (err) {
     return { erro: err instanceof ErroIA ? err.message : 'Falha ao ler o laudo.' };
   }
@@ -48,7 +62,8 @@ async function extrairUm(idDocumento: number, mime: string, base64: string): Pro
 export async function lerLaudosPaciente(idPaciente: number): Promise<LaudoResumo[]> {
   const docs = await pool.query(
     `SELECT d.id_documento, d.nome_arquivo, d.tipo_arquivo, d.data_upload,
-            e.resumo, e.erro, (e.id_documento IS NOT NULL) AS extraido
+            e.resumo, e.erro, (e.id_documento IS NOT NULL) AS extraido,
+            e.identidade_status, e.identidade_divergencias
        FROM documento d
        LEFT JOIN copiloto_laudo_extracao e ON e.id_documento = d.id_documento
       WHERE d.id_paciente = $1
@@ -62,37 +77,63 @@ export async function lerLaudosPaciente(idPaciente: number): Promise<LaudoResumo
   return paraResumo(linhas);
 }
 
-type LinhaLaudo = {
+export type LinhaLaudo = {
   id_documento: number; nome_arquivo: string; tipo_arquivo: string; data_upload: string;
   resumo: string | null; erro: string | null; extraido: boolean;
+  identidade_status?: string | null; identidade_divergencias?: string[] | null;
 };
 
 /** Lê com a IA (em paralelo) os laudos ainda não lidos, ou que falharam, e guarda o resultado. */
-async function garantirExtracoes(linhas: LinhaLaudo[]): Promise<void> {
+export async function garantirExtracoes(linhas: LinhaLaudo[]): Promise<void> {
   if (!configIA().habilitada) return;
-  const pendentes = linhas.filter((l) => !l.extraido || (l.erro && !l.resumo));
+  // Também relê os laudos antigos, lidos antes da conferência de identidade existir.
+  const pendentes = linhas.filter((l) => !l.extraido || (l.erro && !l.resumo) || (l.resumo && !l.identidade_status));
   await Promise.all(pendentes.map(async (l) => {
-    const arq = await pool.query('SELECT conteudo_base64 FROM documento WHERE id_documento = $1', [l.id_documento]);
-    const r = await extrairUm(l.id_documento, (l.tipo_arquivo || '').toLowerCase(), arq.rows[0]?.conteudo_base64 ?? '');
+    const arq = await pool.query(
+      `SELECT d.conteudo_base64, p.nome, p.nascimento, p.cpf
+         FROM documento d JOIN paciente p ON p.id_paciente = d.id_paciente
+        WHERE d.id_documento = $1`,
+      [l.id_documento],
+    );
+    const row = arq.rows[0] as { conteudo_base64: string | null; nome: string; nascimento: Date | null; cpf: string | null } | undefined;
+    const r = await extrairUm(l.id_documento, (l.tipo_arquivo || '').toLowerCase(), row?.conteudo_base64 ?? '');
+    // Compara com o cadastro aqui; os dados de identificação lidos do laudo são descartados.
+    const ident = r.resumo && row ? compararIdentidade(r.identidade ?? null, row) : null;
     await pool.query(
-      `INSERT INTO copiloto_laudo_extracao (id_documento, resumo, erro, modelo, extraido_em)
-       VALUES ($1, $2, $3, $4, NOW())
+      `INSERT INTO copiloto_laudo_extracao (id_documento, resumo, erro, modelo, extraido_em, identidade_status, identidade_divergencias)
+       VALUES ($1, $2, $3, $4, NOW(), $5, $6)
        ON CONFLICT (id_documento) DO UPDATE SET resumo = EXCLUDED.resumo, erro = EXCLUDED.erro,
-         modelo = EXCLUDED.modelo, extraido_em = NOW()`,
-      [l.id_documento, r.resumo ?? null, r.erro ?? null, r.modelo ?? null],
+         modelo = EXCLUDED.modelo, extraido_em = NOW(),
+         identidade_status = EXCLUDED.identidade_status, identidade_divergencias = EXCLUDED.identidade_divergencias`,
+      [l.id_documento, r.resumo ?? null, r.erro ?? null, r.modelo ?? null, ident?.status ?? null,
+        ident ? JSON.stringify(ident.divergencias) : null],
     );
     l.resumo = r.resumo ?? null;
     l.erro = r.erro ?? null;
+    l.identidade_status = ident?.status ?? null;
+    l.identidade_divergencias = ident?.divergencias ?? null;
   }));
 }
 
-function paraResumo(linhas: LinhaLaudo[]): LaudoResumo[] {
+/** Alertas para os laudos cuja identificação não bate com o cadastro. */
+export function alertasIdentidade(linhas: LinhaLaudo[]) {
+  return linhas
+    .filter((l) => l.identidade_status === 'divergente')
+    .map((l) => ({
+      severidade: 'ALTA',
+      descricao: textoAlertaIdentidade(l.nome_arquivo, l.identidade_divergencias ?? []),
+      conduta: CONDUTA_IDENTIDADE,
+    }));
+}
+
+export function paraResumo(linhas: LinhaLaudo[]): LaudoResumo[] {
   return linhas.map((l) => ({
     idDocumento: l.id_documento,
     nomeArquivo: l.nome_arquivo,
     dataUpload: l.data_upload ? new Date(l.data_upload).toLocaleDateString('pt-BR') : '',
     ...(l.resumo ? { resumo: l.resumo } : {}),
     ...(l.erro && !l.resumo ? { erro: l.erro } : {}),
+    ...(l.identidade_status === 'divergente' ? { identidadeDivergente: l.identidade_divergencias ?? [] } : {}),
   }));
 }
 
@@ -128,7 +169,8 @@ export async function analisarLaudosAgendamento(idProfissional: number, idAgenda
 
   const docs = await pool.query(
     `SELECT d.id_documento, d.nome_arquivo, d.tipo_arquivo, d.data_upload,
-            e.resumo, e.erro, (e.id_documento IS NOT NULL) AS extraido
+            e.resumo, e.erro, (e.id_documento IS NOT NULL) AS extraido,
+            e.identidade_status, e.identidade_divergencias
        FROM documento d
        LEFT JOIN copiloto_laudo_extracao e ON e.id_documento = d.id_documento
       WHERE d.id_agendamento = $1 AND d.id_paciente = $2
@@ -150,18 +192,21 @@ export async function analisarLaudosAgendamento(idProfissional: number, idAgenda
     ...(lidos.length ? { hfp: lidos.map((l) => l.resumo).join('\n') } : {}),
     ...(observacao ? { hfa: observacao } : {}),
   });
-  const alertas = regras.triagem.alertas.map((a) => ({ severidade: a.severidade, descricao: a.descricao, conduta: a.conduta }));
+  const alertas = [
+    ...alertasIdentidade(linhas),
+    ...regras.triagem.alertas.map((a) => ({ severidade: a.severidade as string, descricao: a.descricao, conduta: a.conduta })),
+  ];
 
   if (!lidos.length) {
     return { iaHabilitada: true, documentos: paraResumo(linhas), alertas, erro: 'Não consegui ler conteúdo clínico nos documentos anexados.' };
   }
 
-  const chave = `${idAgendamento}:${linhas.map((l) => `${l.id_documento}-${l.resumo?.length ?? 0}`).join(',')}`;
+  const chave = `${idAgendamento}:${linhas.map((l) => `${l.id_documento}-${l.resumo?.length ?? 0}-${l.identidade_status ?? ''}`).join(',')}`;
   let analise = cacheAnalise.get(chave);
   let erro: string | undefined;
   if (!analise) {
     const prompt =
-      `ACHADOS EXTRAÍDOS DO(S) LAUDO(S):\n${lidos.map((l) => `[${l.nome_arquivo}]\n${l.resumo}`).join('\n\n')}\n\n` +
+      `ACHADOS EXTRAÍDOS DO(S) LAUDO(S):\n${lidos.map((l) => `[${l.nome_arquivo}]${l.identidade_status === 'divergente' ? ' (ATENÇÃO: a identificação deste laudo NÃO confere com o cadastro do paciente; trate os achados como não confirmados)' : ''}\n${l.resumo}`).join('\n\n')}\n\n` +
       `OBSERVAÇÃO DO PACIENTE NO PEDIDO: ${observacao ? anonimizar(observacao) : '(nenhuma)'}\n\n` +
       `ALERTAS DAS REGRAS DE SEGURANÇA: ${alertas.length ? alertas.map((a) => `[${a.severidade}] ${a.descricao} — ${a.conduta}`).join('; ') : 'nenhum'}`;
     try {

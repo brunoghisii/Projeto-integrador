@@ -69,8 +69,12 @@
     }
     for (const l of laudos) {
       const status = l.lido ? 'lido ✅' : l.erro ? 'não foi possível ler' : iaHabilitada ? 'será lido ao gerar' : 'leitura indisponível';
-      const chip = el('span', `orient-laudo${l.lido ? ' lido' : l.erro ? ' erro' : ''}`, `📄 ${l.nomeArquivo} · ${status}`);
-      chip.title = l.resumo || l.erro || '';
+      const divergente = Array.isArray(l.identidadeDivergente);
+      const chip = el('span', `orient-laudo${divergente ? ' erro' : l.lido ? ' lido' : l.erro ? ' erro' : ''}`,
+        `📄 ${l.nomeArquivo} · ${divergente ? `⚠️ ${(l.identidadeDivergente.join(', ') || 'identificação')} diferente do cadastro — reavaliar com o paciente` : status}`);
+      chip.title = divergente
+        ? 'A identificação do laudo não confere com o cadastro. As informações devem ser reavaliadas com o paciente.'
+        : (l.resumo || l.erro || '');
       laudosEl.append(chip);
     }
   }

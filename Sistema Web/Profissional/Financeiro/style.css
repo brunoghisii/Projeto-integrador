@@ -612,3 +612,46 @@ tr.row-pendente { background: #FEF2F2; }
         width: 290px;
     }
 }
+/* ── Faturamento por agendamento ── */
+tr.row-cancelado { background: #F9FAFB; color: #9CA3AF; }
+.badge-cancelado {
+    display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.72rem; font-weight: 700;
+    background: #F3F4F6; color: #6B7280;
+}
+.fat-valor-print { display: none; }
+.fat-valor { display: flex; align-items: center; gap: 4px; }
+.fat-valor > span { font-size: 0.8rem; color: #6B7280; }
+.fat-valor-input {
+    width: 92px; border: 1.5px solid #E5E7EB; border-radius: 8px; padding: 5px 8px;
+    font-family: 'Poppins', sans-serif; font-size: 0.82rem;
+}
+.fat-valor-input:focus { outline: none; border-color: #10B981; }
+.fat-acoes { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.fat-forma {
+    border: 1.5px solid #E5E7EB; border-radius: 8px; padding: 5px 8px; background: #fff;
+    font-family: 'Poppins', sans-serif; font-size: 0.75rem; max-width: 160px;
+}
+.fat-btn-sec {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    background: #fff; color: #4B5563; border: 1px solid #D1D5DB; border-radius: 8px;
+    padding: 4px 8px; font-family: 'Poppins', sans-serif; font-size: 0.72rem; cursor: pointer;
+}
+.fat-btn-sec:hover { background: #F3F4F6; }
+.fat-btn-sec:disabled { opacity: .5; cursor: not-allowed; }
+.fat-btn-sec .material-symbols-outlined { font-size: 16px; }
+@media print {
+    .fat-valor, .fat-acoes, .fat-reabrir { display: none !important; }
+    .fat-valor-print { display: inline !important; }
+}
+
+/* Computador: a barra lateral fica do tamanho da tela e não estica com o conteúdo
+   (senão a logo e o menu se afastam quando a página fica longa). */
+@media (min-width: 951px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        align-self: flex-start;
+    }
+}

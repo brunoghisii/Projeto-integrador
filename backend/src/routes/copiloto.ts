@@ -18,6 +18,13 @@ import {
 } from '../copiloto/historico/historicoService.js';
 import { gerarPlano, obterPlano } from '../copiloto/historico/planoService.js';
 import { AgendamentoNaoEncontrado, analisarLaudosAgendamento } from '../copiloto/historico/laudoService.js';
+import {
+  AtendimentoNaoEncontrado,
+  analisarAtendimento,
+  listarDocumentosAtendimento,
+  obterDocumentoAtendimento,
+} from '../copiloto/historico/atendimentoService.js';
+import rateLimit from 'express-rate-limit';
 
 const router = Router();
 
@@ -84,7 +91,7 @@ router.get('/conversas/:id', async (req, res, next) => {
   if (!id) { res.status(400).json(errorResponse('Id invalido', 'ID_INVALIDO')); return; }
   try {
     const conversa = await obterConversa(id, req.profissional!.id);
-    const paciente = conversa.id_paciente ? await obterResumoPaciente(conversa.id_paciente) : null;
+    const paciente = conversa.id_paciente ? await obterResumoPaciente(conversa.id_paciente, req.profissional!.id) : null;
     res.json(successResponse({ ...conversa, paciente }));
   } catch (err) { tratarErroConversa(err, res, next); }
 });
@@ -130,6 +137,53 @@ router.get('/agendamentos/:id/laudo', async (req, res, next) => {
     if (err instanceof AgendamentoNaoEncontrado) { res.status(404).json(errorResponse(err.message, 'AGENDAMENTO_NAO_ENCONTRADO')); return; }
     next(err);
   }
+});
+
+// ─── Copiloto do atendimento (Histórico > consulta) ─────────────
+// Revisa UMA consulta: trâmites, documentos, sessões. Cada consulta tem a sua análise;
+// sem mudança no conteúdo, devolve a guardada (não chama a IA de novo).
+const limiteAnaliseAtendimento = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Muitas análises seguidas. Aguarde alguns minutos.', error: 'RATE_LIMIT' },
+});
+
+function erroAtendimento(err: unknown, res: Response): void {
+  if (err instanceof AtendimentoNaoEncontrado) {
+    res.status(404).json(errorResponse('Atendimento não encontrado', 'ATENDIMENTO_NAO_ENCONTRADO'));
+    return;
+  }
+  console.error('[Copiloto atendimento]', err instanceof Error ? err.message : 'erro');
+  res.status(500).json(errorResponse('Não foi possível concluir. Tente novamente.', 'SERVER_ERROR'));
+}
+
+router.post('/agendamentos/:id/atendimento', limiteAnaliseAtendimento, async (req, res) => {
+  const id = idParam(req);
+  if (!id) { res.status(400).json(errorResponse('Id invalido', 'ID_INVALIDO')); return; }
+  const forcar = (req.body ?? {}).forcar === true;
+  try {
+    res.json(successResponse(await analisarAtendimento(req.profissional!.id, id, forcar)));
+  } catch (err) { erroAtendimento(err, res); }
+});
+
+// Documentos do paciente vistos a partir da consulta (com checagem de dono).
+router.get('/agendamentos/:id/documentos', async (req, res) => {
+  const id = idParam(req);
+  if (!id) { res.status(400).json(errorResponse('Id invalido', 'ID_INVALIDO')); return; }
+  try {
+    res.json(successResponse(await listarDocumentosAtendimento(req.profissional!.id, id)));
+  } catch (err) { erroAtendimento(err, res); }
+});
+
+router.get('/agendamentos/:id/documentos/:doc', async (req, res) => {
+  const id = idParam(req);
+  const doc = Number(req.params['doc']);
+  if (!id || !Number.isInteger(doc) || doc <= 0) { res.status(400).json(errorResponse('Id invalido', 'ID_INVALIDO')); return; }
+  try {
+    res.json(successResponse(await obterDocumentoAtendimento(req.profissional!.id, id, doc)));
+  } catch (err) { erroAtendimento(err, res); }
 });
 
 // Etapa 2 da resposta: IA generativa para uma mensagem já analisada.

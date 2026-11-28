@@ -106,7 +106,8 @@ async function apiRequest(method, endpoint, data = null) {
   try {
     const response = await fetch(`${API_BASE}${endpoint}`, config);
 
-    if (response.status === 401) { logout(); return null; }
+    // 401 em rota de login = senha errada (mostra a mensagem); nas demais = sessão expirada.
+    if (response.status === 401 && token && !endpoint.startsWith('/auth/')) { logout(); return null; }
 
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || 'Erro na requisição');
@@ -148,6 +149,15 @@ async function obterProfissional(id) {
 
 async function atualizarProfissional(id, dados) {
   return await apiRequest('PUT', `/profissional/${id}`, dados);
+}
+
+// "Editar Perfil": confere a senha e devolve os dados completos + autorização de edição.
+async function desbloquearPerfilProfissional(id, senha) {
+  return await apiRequest('POST', `/profissional/${encodeURIComponent(id)}/desbloquear`, { senha });
+}
+
+async function revelarCpfPaciente(idPaciente, senha) {
+  return await apiRequest('POST', `/pacientes/${encodeURIComponent(idPaciente)}/cpf`, { senha });
 }
 
 async function revelarCpfProfissional(id, senha) {
@@ -218,6 +228,48 @@ async function getSlotsReagendar(data) {
 
 async function finalizarAgendamento(id, dados) {
   return await apiRequest('POST', `/agendamentos/${id}/finalizar`, dados);
+}
+
+// ─── PREDEFINIÇÕES DE HORÁRIO E BLOQUEIOS ───────────────────
+
+async function listarPredefinicoes() {
+  return (await apiRequest('GET', '/agendamentos/predefinicoes')) || [];
+}
+
+async function previaPredefinicao(dados) {
+  return await apiRequest('POST', '/agendamentos/predefinicoes/previa', dados);
+}
+
+async function criarPredefinicao(dados) {
+  return await apiRequest('POST', '/agendamentos/predefinicoes', dados);
+}
+
+async function editarPredefinicao(id, dados) {
+  return await apiRequest('PUT', `/agendamentos/predefinicoes/${encodeURIComponent(id)}`, dados);
+}
+
+async function ativarPredefinicao(id, ativa) {
+  return await apiRequest('PATCH', `/agendamentos/predefinicoes/${encodeURIComponent(id)}/ativa`, { ativa });
+}
+
+async function excluirPredefinicao(id) {
+  return await apiRequest('DELETE', `/agendamentos/predefinicoes/${encodeURIComponent(id)}`);
+}
+
+async function listarBloqueios() {
+  return (await apiRequest('GET', '/agendamentos/bloqueios')) || [];
+}
+
+async function bloquearAgenda(dados) {
+  return await apiRequest('POST', '/agendamentos/bloqueios', dados);
+}
+
+async function desbloquearPeriodoAgenda(idLote) {
+  return await apiRequest('DELETE', `/agendamentos/bloqueios/lote/${encodeURIComponent(idLote)}`);
+}
+
+async function desbloquearAgenda(id) {
+  return await apiRequest('DELETE', `/agendamentos/bloqueios/${encodeURIComponent(id)}`);
 }
 
 async function listarCalendario(mes, ano) {
@@ -316,6 +368,25 @@ async function dashboardSessoes(mes) {
   return await apiRequest('GET', `/sessao/dashboard${q}`);
 }
 
+// ─── FATURAMENTO (uma cobrança por agendamento; pagamento presencial) ───
+
+async function listarFaturamentos(params = {}) {
+  const q = new URLSearchParams(params).toString();
+  return (await apiRequest('GET', `/financeiro/faturamentos${q ? '?' + q : ''}`)) || [];
+}
+
+async function definirValorFaturamento(id, valor) {
+  return await apiRequest('PUT', `/financeiro/faturamentos/${id}/valor`, { valor });
+}
+
+async function confirmarRecebimentoFaturamento(id, dados) {
+  return await apiRequest('POST', `/financeiro/faturamentos/${id}/recebimento`, dados);
+}
+
+async function reabrirFaturamento(id) {
+  return await apiRequest('POST', `/financeiro/faturamentos/${id}/reabrir`);
+}
+
 async function confirmarPagamentoSessao(id, dados = {}) {
   return await apiRequest('POST', `/sessao/${id}/pagamento`, dados);
 }
@@ -325,6 +396,19 @@ async function atualizarSessao(id, dados) {
 }
 
 // ─── TRÂMITES ──────────────────────────────────────────────────────
+
+// Copiloto do atendimento e documentos vistos a partir da consulta (Histórico)
+async function analisarAtendimentoCopiloto(idAgendamento, forcar = false) {
+  return await apiRequest('POST', `/copiloto/agendamentos/${encodeURIComponent(idAgendamento)}/atendimento`, { forcar });
+}
+
+async function listarDocumentosAtendimento(idAgendamento) {
+  return await apiRequest('GET', `/copiloto/agendamentos/${encodeURIComponent(idAgendamento)}/documentos`);
+}
+
+async function obterDocumentoAtendimento(idAgendamento, idDocumento) {
+  return await apiRequest('GET', `/copiloto/agendamentos/${encodeURIComponent(idAgendamento)}/documentos/${encodeURIComponent(idDocumento)}`);
+}
 
 async function listarTramites(idAgendamento) {
   return (await apiRequest('GET', `/tramites/agendamento/${idAgendamento}`)) || [];

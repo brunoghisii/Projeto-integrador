@@ -25,20 +25,21 @@ export async function obterPlano(idPaciente: number) {
     [idPaciente],
   );
   const docs = await pool.query(
-    `SELECT d.id_documento, d.nome_arquivo, d.data_upload, e.resumo, e.erro
+    `SELECT d.id_documento, d.nome_arquivo, d.data_upload, e.resumo, e.erro, e.identidade_status, e.identidade_divergencias
        FROM documento d LEFT JOIN copiloto_laudo_extracao e ON e.id_documento = d.id_documento
       WHERE d.id_paciente = $1 ORDER BY d.data_upload DESC NULLS LAST LIMIT 3`,
     [idPaciente],
   );
   return {
     plano: r.rows[0] ?? null,
-    laudos: docs.rows.map((d: { id_documento: number; nome_arquivo: string; data_upload: string; resumo: string | null; erro: string | null }) => ({
+    laudos: docs.rows.map((d: { id_documento: number; nome_arquivo: string; data_upload: string; resumo: string | null; erro: string | null; identidade_status: string | null; identidade_divergencias: string[] | null }) => ({
       idDocumento: d.id_documento,
       nomeArquivo: d.nome_arquivo,
       dataUpload: d.data_upload ? new Date(d.data_upload).toLocaleDateString('pt-BR') : '',
       lido: Boolean(d.resumo),
       ...(d.resumo ? { resumo: d.resumo } : {}),
       ...(d.erro && !d.resumo ? { erro: d.erro } : {}),
+      ...(d.identidade_status === 'divergente' ? { identidadeDivergente: d.identidade_divergencias ?? [] } : {}),
     })),
     iaHabilitada: configIA().habilitada,
   };

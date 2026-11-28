@@ -27,7 +27,13 @@ function popularHeader(p) {
     el('detalhe-sub-registro').textContent = `Idade: ${calcularIdade(p.nascimento)} anos • Nasc: ${formatarDataBR(p.nascimento)}`;
   }
   const cpfDisplay = document.getElementById('prontuario-cpf-display');
-  if (cpfDisplay) cpfDisplay.textContent = '•••.•••.•••-••';
+  if (cpfDisplay) cpfDisplay.textContent = p.cpf_mascarado || '•••.•••.•••-••';
+  // Foto do paciente (ou a padrão, se ele não enviou)
+  const foto = document.getElementById('detalhe-foto');
+  if (foto) {
+    foto.onerror = () => { foto.onerror = null; foto.src = '../assets/avatar-padrao.svg'; };
+    foto.src = p.foto_base64 || '../assets/avatar-padrao.svg';
+  }
   const btnRevealCpf = document.getElementById('btn-reveal-cpf-prontuario');
   if (btnRevealCpf) btnRevealCpf.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">lock</span>';
   if (el('detalhe-txt-telefone')) el('detalhe-txt-telefone').textContent = p.telefone || '--';
@@ -640,7 +646,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const fecharModalCpf = () => modalCpf?.classList.remove('active');
 
   const mascarCpf = () => {
-    if (cpfDisplayEl) cpfDisplayEl.textContent = '•••.•••.•••-••';
+    if (cpfDisplayEl) cpfDisplayEl.textContent = pacienteAtual?.cpf_mascarado || '•••.•••.•••-••';
     if (btnReveal) btnReveal.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">lock</span>';
     clearTimeout(cpfTimer);
   };
@@ -661,15 +667,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     const senha = senhaInputCpf?.value?.trim();
     if (!senha) { showNotification('Digite sua senha.', 'error'); return; }
 
-    const usuario = getUsuario();
     btnConfirmarCpf.disabled = true;
     btnConfirmarCpf.textContent = 'Verificando...';
 
     try {
-      await revelarCpfProfissional(usuario?.id, senha);
+      // O servidor confere a senha da profissional e só então devolve o CPF do paciente.
+      const r = await revelarCpfPaciente(pacienteAtual?.id_paciente, senha);
       fecharModalCpf();
 
-      if (cpfDisplayEl) cpfDisplayEl.textContent = formatarCpf(pacienteAtual?.cpf);
+      if (cpfDisplayEl) cpfDisplayEl.textContent = formatarCpf(r?.cpf);
       if (btnReveal) {
         btnReveal.innerHTML = '<span class="material-symbols-outlined" style="font-size:16px;">lock_open</span>';
         btnReveal.onclick = mascarCpf;

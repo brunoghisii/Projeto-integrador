@@ -48,13 +48,41 @@ function montarAnamnese(relatos: string[], ficha: FichaPaciente | null, ctx: Con
   };
 }
 
-function resumoFicha(ficha: FichaPaciente) {
+// Cartão do paciente no chat: sessões (consultas) com ESTA profissional, além das registradas.
+async function resumoFicha(ficha: FichaPaciente, idProfissional: number) {
+  const r = await pool.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE status IN ('Agendado', 'Pendente', 'Confirmado'))::int AS ativas,
+       COUNT(*) FILTER (WHERE status <> 'Cancelado')::int AS total,
+       COUNT(*) FILTER (WHERE status = 'Finalizado')::int AS finalizadas,
+       to_char(MIN(data_consulta) FILTER (WHERE status = 'Confirmado' AND data_consulta >= CURRENT_DATE), 'DD/MM/YYYY') AS proxima,
+       (SELECT COUNT(*)::int FROM documento d WHERE d.id_paciente = $1) AS documentos
+     FROM agendamento
+     WHERE id_paciente = $1 AND id_profissional = $2`,
+    [ficha.idPaciente, idProfissional],
+  );
+  const c = r.rows[0] as { ativas: number; total: number; finalizadas: number; proxima: string | null; documentos: number };
+  // Laudos cuja identificação não confere com o cadastro (conferidos na leitura pela IA).
+  const div = await pool.query(
+    `SELECT d.nome_arquivo, e.identidade_divergencias
+       FROM documento d JOIN copiloto_laudo_extracao e ON e.id_documento = d.id_documento
+      WHERE d.id_paciente = $1 AND e.identidade_status = 'divergente'
+      ORDER BY d.data_upload DESC NULLS LAST`,
+    [ficha.idPaciente],
+  );
   return {
     id: ficha.idPaciente,
     nome: ficha.nome,
     idade: ficha.idade ?? null,
-    totalSessoes: ficha.totalSessoes,
+    sessoesAtivas: c.ativas,
+    sessoesTotal: c.total,
+    sessoesFinalizadas: c.finalizadas,
+    proximaSessao: c.proxima,
+    documentos: c.documentos,
+    totalSessoes: ficha.totalSessoes,      // sessões registradas (Registrar Sessão)
     ultimaSessao: ficha.ultimaSessao ?? null,
+    laudosDivergentes: (div.rows as { nome_arquivo: string; identidade_divergencias: string[] | null }[])
+      .map((x) => ({ nomeArquivo: x.nome_arquivo, divergencias: x.identidade_divergencias ?? [] })),
   };
 }
 
@@ -152,7 +180,7 @@ export async function iniciarAtendimentoPaciente(idProfissional: number, idPacie
   );
   const conversaId = c.rows[0].id_conversa as number;
   const mensagemId = await gravarMensagem(conversaId, 'ficha', TEXTO_FICHA, analise, {});
-  return { conversaId, mensagemId, analise, paciente: resumoFicha(ficha), iaPendente: configIA().habilitada };
+  return { conversaId, mensagemId, analise, paciente: await resumoFicha(ficha, idProfissional), iaPendente: configIA().habilitada };
 }
 
 /**
@@ -236,7 +264,7 @@ export async function gerarRespostaIA(idProfissional: number, idConversa: number
 }
 
 /** Ficha resumida para exibir na tela ao reabrir um atendimento. */
-export async function obterResumoPaciente(idPaciente: number) {
+export async function obterResumoPaciente(idPaciente: number, idProfissional: number) {
   const ficha = await carregarFichaPaciente(idPaciente);
-  return ficha ? resumoFicha(ficha) : null;
+  return ficha ? resumoFicha(ficha, idProfissional) : null;
 }

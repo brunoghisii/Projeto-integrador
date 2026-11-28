@@ -178,7 +178,7 @@
             <div class="modal-actions-row">
                 <button class="btn-action-confirm" id="btn-modal-confirmar">Confirmar</button>
                 <button class="btn-action-pending" id="btn-modal-pendente">Pendente</button>
-                <button class="btn-action-cancel" id="btn-modal-cancelar">Cancelar</button>
+                <button class="btn-action-cancel" id="btn-modal-cancelar">Negar</button>
             </div>
         </div>
     </div>
@@ -186,15 +186,15 @@
     <!-- SUB-MODAL CANCELAR -->
     <div class="modal-overlay sub-modal" id="modal-justificativa-cancelar">
         <div class="modal-card small-card">
-            <h2>Motivo do Cancelamento</h2>
-            <p class="modal-subtitle">Escreva a justificativa que será enviada diretamente para o paciente.</p>
+            <h2>Motivo da Negativa</h2>
+            <p class="modal-subtitle">O paciente verá este motivo em Minhas Consultas e poderá ajustar e reenviar a solicitação, ou cancelá-la.</p>
             
             <div class="input-group">
-                <textarea id="texto-cancelar" placeholder="Digite aqui o motivo do cancelamento..."></textarea>
+                <textarea id="texto-cancelar" maxlength="1000" placeholder="Ex.: o laudo enviado não é seu; envie o encaminhamento correto."></textarea>
             </div>
 
             <div class="modal-actions-row">
-                <button class="btn-save-agenda" id="btn-concluir-cancelar" style="background: #ef4444; margin-top: 0;">Concluir Cancelamento</button>
+                <button class="btn-save-agenda" id="btn-concluir-cancelar" style="background: #ef4444; margin-top: 0;">Negar Solicitação</button>
                 <button class="btn-add" id="btn-voltar-cancelar" style="background: #9ca3af;">Voltar</button>
             </div>
         </div>
@@ -220,6 +220,7 @@
     <div class="menu-overlay-backdrop" id="menu-backdrop"></div>
 
     <script src="../assets/api.js"></script>
+    <script src="../assets/alertas-horario.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

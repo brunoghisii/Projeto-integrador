@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
     <script src="../assets/api.js" defer></script>
+    <script src="../assets/alertas-horario.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -96,93 +97,139 @@
         <main class="main-content">
             <div class="topbar">
                 <h1>Meu Perfil</h1>
-                <p>Gerencie suas informações pessoais e configurações de segurança.</p>
+                <p>Seus dados ficam protegidos. Clique em "Editar Perfil" e confirme sua senha para ver e alterar.</p>
             </div>
 
+            <!-- Cabeçalho: foto, nome e botão de edição -->
+            <section class="profile-card perfil-cabecalho">
+                <div class="perfil-foto-wrap">
+                    <img src="../assets/avatar-padrao.svg" alt="Foto de perfil" id="perfil-foto" class="perfil-foto">
+                    <label for="perfil-foto-input" class="perfil-foto-badge" id="perfil-foto-badge" title="Alterar foto" hidden>
+                        <span class="material-symbols-outlined">photo_camera</span>
+                    </label>
+                    <input type="file" id="perfil-foto-input" accept="image/jpeg,image/png,image/webp" hidden disabled>
+                </div>
+                <div class="perfil-identidade">
+                    <h2 id="perfil-nome">—</h2>
+                    <p>Fisioterapeuta responsável</p>
+                    <button type="button" class="perfil-link" id="btn-foto-padrao" hidden>Usar foto padrão</button>
+                </div>
+                <div class="perfil-acoes">
+                    <button type="button" class="btn-editar-perfil" id="btn-editar-perfil">
+                        <span class="material-symbols-outlined">edit</span> Editar Perfil
+                    </button>
+                    <button type="button" class="btn-cancelar-perfil" id="btn-cancelar-perfil" hidden>Cancelar</button>
+                    <button type="submit" form="form-perfil-prof" class="btn-save btn-salvar-perfil" id="btn-salvar-perfil" hidden>Salvar Alterações</button>
+                </div>
+            </section>
+
+            <form id="form-perfil-prof" novalidate>
             <div class="profile-layout-grid">
                 <div class="left-stack">
                     <section class="profile-card">
                         <h3>Contatos e Segurança</h3>
-                        <form id="form-dados-seguranca">
-                            <div class="input-group">
-                                <label for="email">E-mail de Acesso</label>
-                                <input type="email" id="email" placeholder="Ex: contato@luanadamazio.com">
-                            </div>
-                            <div class="input-group">
-                                <label for="telefone">Telefone / WhatsApp</label>
-                                <input type="text" id="telefone" placeholder="Apenas números com DDD" maxlength="11">
-                            </div>
+                        <div class="input-group">
+                            <label for="nome">Nome</label>
+                            <input type="text" id="nome" maxlength="100" autocomplete="name">
+                        </div>
+                        <div class="input-group">
+                            <label for="email">E-mail de Acesso</label>
+                            <input type="email" id="email" maxlength="120" placeholder="Ex: contato@luanadamazio.com" autocomplete="email">
+                        </div>
+                        <div class="input-group">
+                            <label for="telefone">Telefone / WhatsApp</label>
+                            <input type="text" id="telefone" placeholder="Apenas números com DDD" maxlength="11" inputmode="numeric">
+                        </div>
+                        <div class="secao-senha" id="secao-senha" hidden>
+                            <p class="senha-dica">A senha atual é obrigatória para trocar a senha ou o e-mail. A nova senha precisa de 8 caracteres ou mais, com letras e números.</p>
                             <div class="input-group password-wrapper">
                                 <label for="senha-atual">Senha Atual</label>
                                 <div class="input-container">
-                                    <input type="password" id="senha-atual" placeholder="Digite sua senha atual">
+                                    <input type="password" id="senha-atual" placeholder="Digite sua senha atual" autocomplete="current-password">
                                     <span class="material-symbols-outlined eye-icon">visibility</span>
                                 </div>
                             </div>
                             <div class="input-group password-wrapper">
-                                <label for="nova-senha">Nova Senha</label>
+                                <label for="nova-senha">Nova Senha <span class="perfil-opcional">(opcional)</span></label>
                                 <div class="input-container">
-                                    <input type="password" id="nova-senha" placeholder="Digite a nova senha">
+                                    <input type="password" id="nova-senha" placeholder="Deixe em branco para manter" maxlength="72" autocomplete="new-password">
                                     <span class="material-symbols-outlined eye-icon">visibility</span>
                                 </div>
                             </div>
                             <div class="input-group password-wrapper">
                                 <label for="confirma-senha">Confirmar Nova Senha</label>
                                 <div class="input-container">
-                                    <input type="password" id="confirma-senha" placeholder="Repita a nova senha">
+                                    <input type="password" id="confirma-senha" placeholder="Repita a nova senha" maxlength="72" autocomplete="new-password">
                                     <span class="material-symbols-outlined eye-icon">visibility</span>
                                 </div>
                             </div>
-                            <button type="submit" class="btn-save">Salvar Dados</button>
-                        </form>
+                        </div>
                     </section>
                 </div>
 
                 <div class="right-stack">
                     <section class="profile-card address-card">
                         <h3>Endereço</h3>
-                        <form id="form-endereco">
+                        <div class="input-group">
+                            <label for="cep">CEP</label>
+                            <input type="text" id="cep" placeholder="Digite seu CEP" maxlength="8" inputmode="numeric">
+                        </div>
+                        <div class="input-group">
+                            <label for="rua">Logradouro</label>
+                            <input type="text" id="rua" placeholder="Rua, Avenida, etc." maxlength="120">
+                        </div>
+                        <div class="input-row-half">
                             <div class="input-group">
-                                <label for="cep">CEP</label>
-                                <input type="text" id="cep" placeholder="Digite seu CEP" maxlength="8" required>
-                            </div>
-                            <div class="input-group">
-                                <label for="rua">Logradouro</label>
-                                <input type="text" id="rua" placeholder="Rua, Avenida, etc." required>
-                            </div>
-                            <div class="input-row-half">
-                                <div class="input-group">
-                                    <label for="numero">Número</label>
-                                    <input type="text" id="numero" placeholder="Nº" required>
-                                </div>
-                                <div class="input-group">
-                                    <label for="complemento">Complemento (opcional)</label>
-                                    <input type="text" id="complemento" placeholder="apto, casa, ...">
-                                </div>
+                                <label for="numero">Número</label>
+                                <input type="text" id="numero" placeholder="Nº" maxlength="10">
                             </div>
                             <div class="input-group">
-                                <label for="bairro">Bairro</label>
-                                <input type="text" id="bairro" placeholder="Digite o nome do bairro" required>
+                                <label for="complemento">Complemento (opcional)</label>
+                                <input type="text" id="complemento" placeholder="apto, casa, ..." maxlength="120">
                             </div>
-                            <div class="input-row-state">
-                                <div class="input-group">
-                                    <label for="cidade">Cidade</label>
-                                    <input type="text" id="cidade" placeholder="Cidade" required readonly>
-                                </div>
-                                <div class="input-group size-uf">
-                                    <label for="uf">UF</label>
-                                    <input type="text" id="uf" placeholder="UF" maxlength="2" required readonly>
-                                </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="bairro">Bairro</label>
+                            <input type="text" id="bairro" placeholder="Digite o nome do bairro" maxlength="80">
+                        </div>
+                        <div class="input-row-state">
+                            <div class="input-group">
+                                <label for="cidade">Cidade</label>
+                                <input type="text" id="cidade" placeholder="Cidade" maxlength="80" readonly>
                             </div>
-                            <button type="submit" class="btn-save">Atualizar Endereço</button>
-                        </form>
+                            <div class="input-group size-uf">
+                                <label for="uf">UF</label>
+                                <input type="text" id="uf" placeholder="UF" maxlength="2" readonly>
+                            </div>
+                        </div>
                     </section>
                 </div>
             </div>
+            </form>
         </main>
     </div>
 
     <div class="menu-overlay-backdrop" id="menu-backdrop"></div>
+
+    <!-- Confirmar senha para editar o perfil -->
+    <div class="perfil-modal" id="modal-desbloquear" hidden>
+        <div class="perfil-modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-desbloquear">
+            <span class="material-symbols-outlined perfil-modal-icone">lock_person</span>
+            <h2 id="titulo-desbloquear">Confirme sua Senha</h2>
+            <p>Seus dados pessoais ficam protegidos. Digite sua senha de acesso para ver e editar o perfil.</p>
+            <div class="input-group password-wrapper">
+                <label for="senha-desbloquear">Sua Senha</label>
+                <div class="input-container">
+                    <input type="password" id="senha-desbloquear" placeholder="Digite sua senha" autocomplete="current-password">
+                    <span class="material-symbols-outlined eye-icon">visibility</span>
+                </div>
+            </div>
+            <div class="perfil-modal-botoes">
+                <button type="button" class="btn-cancelar-perfil" id="btn-cancelar-desbloquear">Cancelar</button>
+                <button type="button" class="btn-editar-perfil" id="btn-confirmar-desbloquear">Liberar Edição</button>
+            </div>
+        </div>
+    </div>
 
 </body>
 </html>

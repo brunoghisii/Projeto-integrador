@@ -528,3 +528,15 @@ body {
         width: 290px;
     }
 }
+
+/* Computador: a barra lateral fica do tamanho da tela e não estica com o conteúdo
+   (senão a logo e o menu se afastam quando a página fica longa). */
+@media (min-width: 951px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+        align-self: flex-start;
+    }
+}

@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         const data = await apiRequest('POST', '/auth/login', { email, senha });
+        if (!data || !data.token) throw new Error('Não foi possível entrar. Tente novamente.');
         localStorage.setItem('token', data.token);
         localStorage.setItem('profissional', JSON.stringify(data.profissional));
         showNotification('Login realizado com sucesso!');

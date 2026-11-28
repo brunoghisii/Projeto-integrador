@@ -24,7 +24,8 @@ async function apiRequest(method, endpoint, body = null) {
     const result = await response.json();
 
     if (!result.success) {
-      if (response.status === 401) {
+      // 401 no login = senha errada (mostra a mensagem); nas demais = sessão expirada.
+      if (response.status === 401 && !endpoint.startsWith('/paciente/auth/')) {
         localStorage.removeItem('paciente_token');
         localStorage.removeItem('paciente');
         window.location.href = '../login/index.html';
@@ -69,8 +70,13 @@ async function atualizarPerfilPaciente(dados) {
   return apiRequest('PUT', '/paciente/me', dados);
 }
 
-async function excluirContaPaciente(motivo) {
-  return apiRequest('DELETE', '/paciente/me', { motivo });
+// "Editar Perfil": confere a senha e devolve os dados completos + autorização de edição.
+async function desbloquearPerfilPaciente(senha) {
+  return apiRequest('POST', '/paciente/me/desbloquear', { senha });
+}
+
+async function excluirContaPaciente(motivo, senha) {
+  return apiRequest('DELETE', '/paciente/me', { motivo, senha });
 }
 
 async function revelarCpfPaciente(senha) {
@@ -97,6 +103,10 @@ async function cancelarAgendamentoPaciente(id) {
   return apiRequest('DELETE', `/paciente/agendamentos/${id}`);
 }
 
+async function encerrarSolicitacaoNegadaPaciente(id) {
+  return apiRequest('POST', `/paciente/agendamentos/${encodeURIComponent(id)}/encerrar-negada`);
+}
+
 async function reenviarSolicitacaoPaciente(id, observacoes) {
   return apiRequest('PUT', `/paciente/agendamentos/${id}/reenviar`, { observacoes });
 }
@@ -107,10 +117,26 @@ async function obterHistoricoPaciente() {
   return apiRequest('GET', '/paciente/historico');
 }
 
+// Atualizações (trâmites) do atendimento. O backend só devolve os tipos
+// liberados ao paciente: Em análise, Pedido de mais informações e Atendimento concluído.
+async function obterTramitesPaciente() {
+  return apiRequest('GET', '/paciente/tramites');
+}
+
+// Paciente envia dúvida ou resposta no atendimento de uma consulta.
+async function responderAtendimentoPaciente(idAgendamento, descricao) {
+  return apiRequest('POST', `/paciente/agendamentos/${idAgendamento}/tramites`, { descricao });
+}
+
 // ─── FINANCEIRO ───────────────────────────────────────────────────────────────
 
 async function obterFinanceiroPaciente() {
   return apiRequest('GET', '/paciente/financeiro');
+}
+
+// Cobranças das consultas. Só leitura: o pagamento é feito pessoalmente com a profissional.
+async function obterFaturamentosPaciente() {
+  return apiRequest('GET', '/paciente/faturamentos');
 }
 
 // ─── DOCUMENTOS ──────────────────────────────────────────────────────────────
